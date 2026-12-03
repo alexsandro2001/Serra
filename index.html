@@ -19,6 +19,7 @@
       --border-strong: rgba(255, 255, 255, 0.16);
       --text: #f1f5f9;
       --muted: #94a3b8;
+      --subtle: #64748b;
       --emerald: #10b981;
       --emerald-soft: rgba(16, 185, 129, 0.16);
       --cyan: #0ea5e9;
@@ -46,6 +47,7 @@
       --border-strong: rgba(15, 23, 42, 0.16);
       --text: #0f172a;
       --muted: #475569;
+      --subtle: #64748b;
       --emerald: #059669;
       --emerald-soft: rgba(5, 150, 105, 0.13);
       --cyan: #0284c7;
@@ -370,12 +372,17 @@
     .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-bottom: 12px; }
     .field { display: flex; flex-direction: column; gap: 5px; }
     .field label { font-size: 0.76rem; font-weight: 600; color: var(--muted); }
+    .input-wrap { position: relative; display: flex; align-items: center; }
     .field input, .field select {
       width: 100%; background: var(--input-bg); border: 1px solid var(--border);
       color: var(--text); padding: 10px 12px; min-height: 42px; border-radius: var(--radius-sm);
       font-size: 0.92rem; font-family: inherit; outline: none; transition: border-color .2s;
     }
     .field input:focus, .field select:focus { border-color: var(--cyan); }
+    .eye-btn {
+      position: absolute; right: 8px; background: none; border: none; color: var(--muted);
+      cursor: pointer; padding: 6px; display: flex;
+    }
 
     .btn-primary, .btn-sec {
       border: none; border-radius: var(--radius-sm); padding: 11px 16px; min-height: 42px;
@@ -445,7 +452,18 @@
     }
     .m-btn.del { color: var(--red); border-color: rgba(239,68,68,.3); }
 
-    /* TOAST */
+    /* MODAL & TOAST */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(6px); z-index: 120; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: var(--card-solid); border: 1px solid var(--border-strong);
+      border-radius: 22px; padding: 20px; width: 100%; max-width: 420px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+
     .toast {
       position: fixed; left: 50%; top: 18px; transform: translate(-50%, -20px);
       background: var(--card-solid); color: var(--text); border: 1px solid var(--emerald);
@@ -463,7 +481,7 @@
   <!-- LOGIN FIREBASE (SOLO EMAIL E PASSWORD VISIBILI) -->
   <div id="login-panel" class="login-card">
     <h2 class="brand-title" style="margin-bottom:6px;">Serra Smart · Remoto</h2>
-    <p class="panel-desc" style="margin-bottom:16px;">Accesso a Firebase Realtime Database (`/serra/stato` e `/serra/comandi`).</p>
+    <p class="panel-desc" style="margin-bottom:16px;">Inserisci email e password per accedere alla serra.</p>
 
     <div class="field" style="display:none;">
       <label for="cfg-apikey">Firebase Web API Key</label>
@@ -505,19 +523,15 @@
           <h1 class="brand-title">Serra Smart</h1>
           <div class="brand-sub">
             <span id="conn-dot" class="live-dot"></span>
-            <span id="conn-text">Connessione...</span>
+            <span id="conn-text">ESP32 Online</span>
             <span>·</span>
-            <span id="clock-pill">--/-- --:--</span>
-            <span>·</span>
-            <span id="ip-pill">IP: --</span>
+            <span id="clock-pill">--/--/---- --:--</span>
           </div>
         </div>
       </div>
 
       <div class="topbar-right">
         <span id="mode-pill" class="chip ok">Automatica</span>
-        <button class="btn-sec" style="padding:7px 11px;min-height:36px;font-size:0.78rem;" onclick="leggiStatoOra()">Aggiorna</button>
-        <button class="btn-sec" style="padding:7px 11px;min-height:36px;font-size:0.78rem;" onclick="logoutFirebase()">Esci</button>
         <button class="icon-btn" onclick="toggleTheme()" title="Cambia tema Chiaro/Scuro" aria-label="Tema">
           <svg id="theme-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
         </button>
@@ -540,15 +554,27 @@
         <span class="nav-badge sec-badge">0</span>
       </button>
       <button class="d-tab" data-tab="sys" onclick="switchTab('sys')">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3"/><path d="M15 1v3"/><path d="M9 20v3"/><path d="M15 20v3"/><path d="M20 9h3"/><path d="M20 14h3"/><path d="M1 9h3"/><path d="M1 14h3"/></svg>
-        Moduli Extra
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+        Wi-Fi &amp; Moduli Extra
       </button>
     </nav>
 
     <!-- UNIFIED ACTIVE ALERTS -->
     <div id="alerts-wrap" class="alerts-wrap"></div>
 
-    <!-- METEO GIORNALIERO -->
+    <!-- BANNER ABILITAZIONE / BLOCCO DISPOSITIVO -->
+    <div id="device-lock-banner" class="alert-item ok" style="display:flex;margin-bottom:16px;">
+      <div class="alert-left">
+        <span>&#128275;</span>
+        <span id="device-lock-text">Dispositivo abilitato: comandi e configurazioni attivi.</span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btn-unlock-device" type="button" class="alert-btn" style="display:none;" onclick="apriModalSblocco()">Abilita dispositivo</button>
+        <button id="btn-lock-device" type="button" class="alert-btn" onclick="bloccaDispositivo()">Blocca</button>
+      </div>
+    </div>
+
+    <!-- METEO IN CIMA ALLA PAGINA -->
     <div class="weather-card" style="margin-bottom:16px;">
       <div class="weather-top">
         <div class="weather-now">
@@ -656,7 +682,7 @@
         </div>
       </div>
 
-      <!-- SENSORI EXTRA PERSONALIZZATI -->
+      <!-- SENSORI AGGIUNTIVI -->
       <div id="home-extra-sns-wrap" style="display:none;">
         <div class="sec-head">
           <h2 class="sec-title">Sensori Aggiuntivi</h2>
@@ -716,7 +742,7 @@
         </div>
       </div>
 
-      <!-- CONTROLLI RAPIDI ATTUATORI -->
+      <!-- CONTROLLI ATTUATORI -->
       <div class="sec-head">
         <h2 class="sec-title">Controlli Attuatori</h2>
         <button class="sec-link" onclick="switchTab('sys')">+ Aggiungi rele</button>
@@ -760,7 +786,7 @@
             <div class="sw-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></div>
             <div style="min-width:0;">
               <span class="sw-title">Travaso Automatico</span>
-              <span class="sw-sub" id="sub-autotravaso">Disattivato</span>
+              <span class="sw-sub" id="sub-autotravaso">Attivo</span>
             </div>
           </div>
           <div class="switch-pill"></div>
@@ -939,7 +965,7 @@
           </div>
 
           <div class="sub-box" style="margin-bottom:0;">
-            <div class="sub-box-title">Soglie &amp; Modalita Sicurezza</div>
+            <div class="sub-box-title">Soglie Critiche di Sicurezza</div>
             <div class="form-row">
               <div class="field">
                 <label for="soglia-surriscaldamento">Allarme Calore (°C)</label>
@@ -950,30 +976,7 @@
                 <input type="number" id="tensione-cutoff" class="track-dirty" step="0.05" min="2.50" max="4.50" value="3.25">
               </div>
             </div>
-            <div class="form-row" style="margin-bottom:12px;">
-              <div class="field">
-                <label for="f-auto-bat">Auto-Batteria su Guasto</label>
-                <select id="f-auto-bat" class="track-dirty">
-                  <option value="true">Attivo (ON)</option>
-                  <option value="false">Disattivo (OFF)</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="f-bypass">Bypass Blocchi Sicurezza</label>
-                <select id="f-bypass" class="track-dirty">
-                  <option value="false">Disattivo (OFF)</option>
-                  <option value="true">Attivo (ON)</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="f-emerg-man">Gestione Emergenza Manuale</label>
-                <select id="f-emerg-man" class="track-dirty">
-                  <option value="false">Autonoma (OFF)</option>
-                  <option value="true">Manuale (ON)</option>
-                </select>
-              </div>
-            </div>
-            <button class="btn-primary" onclick="salvaEmergSoglie()">Salva Sicurezza</button>
+            <button class="btn-primary" onclick="salvaEmergSoglie()">Salva Soglie Protezione</button>
           </div>
         </div>
 
@@ -981,28 +984,68 @@
         <div class="panel">
           <div class="panel-head">
             <h3 class="panel-title">Gestione Batteria &amp; Forzature</h3>
-            <span id="badge-emerg-mode" class="chip ok" style="font-size:0.72rem;">Modalita: Autonoma</span>
+            <button id="btn-emerg-mode" class="chip ok" style="cursor:pointer;" onclick="toggleEmergMode()">Modalita: Autonoma</button>
           </div>
-          <p class="panel-desc">Comandi rapidi via Firebase per batteria ausiliaria, arresto emergenza e reset guasti.</p>
+          <p class="panel-desc">Comandi diretti per alimentare la linea d'emergenza o forzare manualmente gli attuatori.</p>
 
           <div class="emerg-actions">
             <button id="btn-emerg-bat" class="act-tile" onclick="comandoEmergenza('batteria')">
               <span>Batteria Ausiliaria</span><strong id="st-em-bat">OFF</strong>
             </button>
-            <button class="act-tile" onclick="comandoEmergenza('reset-guasti')">
-              <span>Reset Guasti &amp; Blocchi</span><strong>ESEGUI</strong>
+            <button id="btn-auto-bat" class="act-tile" onclick="comandoEmergenza('auto-batteria')">
+              <span>Auto-Batteria su Guasto</span><strong id="st-auto-bat">ON</strong>
             </button>
-            <button id="btn-emerg-stop-tile" class="act-tile" onclick="comandoEmergenza('stop')">
-              <span>Arresto Emergenza</span><strong id="st-em-stop">OFF</strong>
+            <button id="btn-emerg-bypass" class="act-tile" onclick="comandoEmergenza('bypass')">
+              <span>Bypass Blocchi Sicurezza</span><strong id="st-em-byp">OFF</strong>
+            </button>
+            <button id="btn-emerg-calore" class="act-tile" onclick="comandoEmergenza('ventilazione-emergenza')">
+              <span>Ventola Anti-Calore</span><strong id="st-em-vent">AVVIA</strong>
+            </button>
+            <button class="act-tile" onclick="comandoEmergenza('forza-travaso')">
+              <span>Forza Travaso C2 &rarr; C1</span><strong>ESEGUI</strong>
+            </button>
+            <button class="act-tile" onclick="comandoEmergenza('svuota-c1')">
+              <span>Forza Pompa 2 (Svuota C1)</span><strong>ESEGUI</strong>
             </button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== TAB 4: MODULI EXTRA ==================== -->
+    <!-- ==================== TAB 4: WI-FI & MODULI EXTRA ==================== -->
     <section id="tab-sys" class="tab-pane">
       <div class="panels-grid two-col">
+        <!-- RETE WI-FI -->
+        <div class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title">Connessione Wi-Fi</h3>
+            <span id="wifi-badge" class="chip ok" style="font-size:0.72rem;">Connesso</span>
+          </div>
+          <p class="panel-desc" id="wifi-current-info">Connesso a: -- · Indirizzo IP: --</p>
+          <div class="form-row">
+            <div class="field">
+              <label for="wifi-ssid">Nome Rete Wi-Fi (SSID)</label>
+              <input type="text" id="wifi-ssid" class="track-dirty" maxlength="32" placeholder="Es. CasaFibra">
+            </div>
+            <div class="field">
+              <label for="wifi-pass">Password Wi-Fi</label>
+              <div class="input-wrap">
+                <input type="password" id="wifi-pass" class="track-dirty" maxlength="64" placeholder="Inserisci password" style="padding-right:38px;">
+                <button type="button" class="eye-btn" onclick="togglePass()" aria-label="Mostra password">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="btn-group">
+            <button class="btn-primary" style="flex:2;" onclick="salvaWifi()">Salva e Connetti Wi-Fi</button>
+            <button class="btn-sec" style="flex:1;" onclick="scaricaPaginaHtml()" title="Scarica il file HTML per aprirlo da altro dispositivo">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Scarica HTML
+            </button>
+          </div>
+        </div>
+
         <!-- GESTIONE BOTTONI / RELE EXTRA -->
         <div class="panel">
           <div class="panel-head">
@@ -1023,12 +1066,12 @@
         </div>
 
         <!-- GESTIONE SENSORI EXTRA -->
-        <div class="panel">
+        <div class="panel" style="grid-column: 1 / -1;">
           <div class="panel-head">
             <h3 class="panel-title">Sensori Aggiuntivi Personalizzati</h3>
             <span class="chip" id="cnt-sns-extra" style="font-size:0.72rem;">0 / 6</span>
           </div>
-          <p class="panel-desc">Configura sonde igrometriche analogiche calibrate (0–100%), ingressi ADC grezzi o contatti digitali.</p>
+          <p class="panel-desc">Configura sonde igrometriche analogiche calibrate (0–100%), ingressi ADC grezzi o contatti digitali. Il primo sensore calibrato (%) aggiorna anche l'umidita terreno.</p>
           <div id="sys-sns-list" class="item-list"></div>
 
           <div class="sub-box" style="margin-bottom:0;">
@@ -1072,18 +1115,222 @@
       <span>Sicurezza</span>
     </button>
     <button class="m-tab" data-tab="sys" onclick="switchTab('sys')">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg>
-      <span>Extra</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+      <span>Wi-Fi</span>
     </button>
   </nav>
+
+  <!-- MODAL SECONDA PASSWORD ABILITAZIONE DISPOSITIVO -->
+  <div id="unlock-modal" class="modal-backdrop" onclick="if(event.target===this)chiudiModalSblocco()">
+    <div class="modal-card">
+      <h3 style="margin:0 0 8px;font-size:1.05rem;">Abilitazione Dispositivo</h3>
+      <p style="margin:0 0 14px;font-size:0.82rem;color:var(--muted);">
+        Inserisci la seconda password per sbloccare pompe, rele, automazioni e impostazioni su questo dispositivo.
+      </p>
+      <div class="field" style="margin-bottom:10px;">
+        <label for="second-pass-input">Seconda Password / PIN</label>
+        <input type="password" id="second-pass-input" autocomplete="off" placeholder="Inserisci la seconda password">
+      </div>
+      <div id="setup-second-pass-box" class="sub-box" style="display:none;margin-bottom:12px;">
+        <div class="sub-box-title">Prima configurazione su questo dispositivo</div>
+        <div class="field">
+          <label for="new-second-pass-input">Imposta una nuova seconda password (min. 4 caratteri)</label>
+          <input type="password" id="new-second-pass-input" autocomplete="off" placeholder="Scegli la seconda password">
+        </div>
+      </div>
+      <div class="btn-group">
+        <button id="btn-confirm-unlock" type="button" class="btn-primary" style="flex:2;" onclick="confermaSecondaPassword()">Sblocca Dispositivo</button>
+        <button type="button" class="btn-sec" style="flex:1;" onclick="chiudiModalSblocco()">Annulla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL MODIFICA SENSORE / ATTUATORE EXTRA -->
+  <div id="edit-modal" class="modal-backdrop" onclick="if(event.target===this)chiudiModal()">
+    <div class="modal-card">
+      <h3 id="modal-title" style="margin:0 0 14px;font-size:1.05rem;">Modifica</h3>
+      <div id="modal-body"></div>
+      <div class="btn-group" style="margin-top:14px;">
+        <button class="btn-primary" style="flex:2;" onclick="confermaModal()">Salva Modifiche</button>
+        <button class="btn-sec" style="flex:1;" onclick="chiudiModal()">Annulla</button>
+      </div>
+    </div>
+  </div>
 
   <script>
     const STORAGE_CFG = 'serra_remoto_cfg_v1';
     let session = null;
     let ultimoStato = null;
+    let modalCtx = null;
     let timerPoll = null;
     let toastTimer = null;
     const dirtyFields = new Set();
+
+    // ================= SECONDA PASSWORD PER DISPOSITIVO =================
+    const DEVICE_UNLOCK_KEY = 'serra_device_unlocked_v1';
+    const DEVICE_PASS_HASH_KEY = 'serra_device_pass_hash_v1';
+    let dispositivoAbilitato = true;
+
+    function hashStringFallback(str) {
+      let h1 = 0x811c9dc5;
+      let h2 = 0x01000193;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str.charCodeAt(i);
+        h1 ^= ch;
+        h1 = Math.imul(h1, 0x01000193);
+        h2 ^= ch + i;
+        h2 = Math.imul(h2, 0x85ebca6b);
+      }
+      return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+    }
+
+    async function calcolaHashPassword(pwd) {
+      if (window.crypto && window.crypto.subtle && window.isSecureContext) {
+        const enc = new TextEncoder().encode(pwd);
+        const buf = await window.crypto.subtle.digest('SHA-256', enc);
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+      return hashStringFallback(pwd);
+    }
+
+    function haSecondaPasswordImpostata() {
+      try { return !!localStorage.getItem(DEVICE_PASS_HASH_KEY); } catch (e) { return false; }
+    }
+
+    function caricaStatoSbloccoDispositivo() {
+      try {
+        const savedFlag = localStorage.getItem(DEVICE_UNLOCK_KEY);
+        if (!haSecondaPasswordImpostata()) {
+          dispositivoAbilitato = true;
+        } else {
+          dispositivoAbilitato = (savedFlag !== '0');
+        }
+      } catch (e) {
+        dispositivoAbilitato = true;
+      }
+      applicaStatoBloccoDispositivo();
+    }
+
+    function applicaStatoBloccoDispositivo() {
+      const banner = document.getElementById('device-lock-banner');
+      const txt = document.getElementById('device-lock-text');
+      const btnUnlock = document.getElementById('btn-unlock-device');
+      const btnLock = document.getElementById('btn-lock-device');
+
+      if (dispositivoAbilitato) {
+        if (banner) {
+          banner.classList.remove('warn');
+          banner.classList.add('ok');
+        }
+        if (txt) txt.innerText = 'Dispositivo abilitato: comandi e configurazioni attivi.';
+        if (btnUnlock) btnUnlock.style.display = 'none';
+        if (btnLock) btnLock.style.display = 'inline-block';
+      } else {
+        if (banner) {
+          banner.classList.remove('ok');
+          banner.classList.add('warn');
+        }
+        if (txt) txt.innerText = 'Sola visualizzazione: inserisci la seconda password per abilitare i comandi su questo dispositivo.';
+        if (btnUnlock) btnUnlock.style.display = 'inline-block';
+        if (btnLock) btnLock.style.display = 'none';
+      }
+
+      const selectors = [
+        '#tab-home .sw-card',
+        '#tab-auto button, #tab-auto input, #tab-auto select',
+        '#tab-sec button, #tab-sec input, #tab-sec select',
+        '#tab-sys button, #tab-sys input, #tab-sys select'
+      ];
+      document.querySelectorAll(selectors.join(',')).forEach((el) => {
+        if (!dispositivoAbilitato) {
+          if (el.dataset.prevDisabled === undefined) {
+            el.dataset.prevDisabled = el.disabled ? '1' : '0';
+          }
+          el.disabled = true;
+          el.classList.add('locked');
+        } else if (el.dataset.prevDisabled !== undefined) {
+          el.disabled = (el.dataset.prevDisabled === '1');
+          delete el.dataset.prevDisabled;
+          if (!el.disabled) el.classList.remove('locked');
+        }
+      });
+
+      if (ultimoStato) aggiornaInterfaccia(ultimoStato);
+    }
+
+    function apriModalSblocco() {
+      const hasPass = haSecondaPasswordImpostata();
+      document.getElementById('second-pass-input').value = '';
+      document.getElementById('new-second-pass-input').value = '';
+      document.getElementById('setup-second-pass-box').style.display = hasPass ? 'none' : 'block';
+      document.getElementById('btn-confirm-unlock').innerText = hasPass ? 'Sblocca Dispositivo' : 'Imposta e Sblocca';
+      document.getElementById('unlock-modal').classList.add('open');
+      setTimeout(() => document.getElementById('second-pass-input').focus(), 50);
+    }
+
+    function chiudiModalSblocco() {
+      document.getElementById('unlock-modal').classList.remove('open');
+    }
+
+    async function confermaSecondaPassword() {
+      const hasPass = haSecondaPasswordImpostata();
+      const inputPwd = document.getElementById('second-pass-input').value;
+
+      if (!hasPass) {
+        const newPwd = document.getElementById('new-second-pass-input').value;
+        const scelta = newPwd || inputPwd;
+        if (!scelta || scelta.length < 4) {
+          showToast('Inserisci una seconda password di almeno 4 caratteri', true);
+          return;
+        }
+        const h = await calcolaHashPassword(scelta);
+        try {
+          localStorage.setItem(DEVICE_PASS_HASH_KEY, h);
+          localStorage.setItem(DEVICE_UNLOCK_KEY, '1');
+        } catch (e) {}
+        dispositivoAbilitato = true;
+        chiudiModalSblocco();
+        applicaStatoBloccoDispositivo();
+        showToast('Seconda password impostata e dispositivo abilitato');
+        return;
+      }
+
+      if (!inputPwd) {
+        showToast('Inserisci la seconda password', true);
+        return;
+      }
+      const salvatoHash = localStorage.getItem(DEVICE_PASS_HASH_KEY);
+      const tentativoHash = await calcolaHashPassword(inputPwd);
+      if (tentativoHash !== salvatoHash) {
+        showToast('Seconda password errata', true);
+        return;
+      }
+      try { localStorage.setItem(DEVICE_UNLOCK_KEY, '1'); } catch (e) {}
+      dispositivoAbilitato = true;
+      chiudiModalSblocco();
+      applicaStatoBloccoDispositivo();
+      showToast('Dispositivo abilitato ai comandi');
+    }
+
+    function bloccaDispositivo() {
+      if (!haSecondaPasswordImpostata()) {
+        apriModalSblocco();
+        return;
+      }
+      dispositivoAbilitato = false;
+      try { localStorage.setItem(DEVICE_UNLOCK_KEY, '0'); } catch (e) {}
+      applicaStatoBloccoDispositivo();
+      showToast('Dispositivo riportato in sola visualizzazione');
+    }
+
+    function richiedeSblocco() {
+      if (!dispositivoAbilitato) {
+        showToast('Dispositivo in sola visualizzazione', true);
+        apriModalSblocco();
+        return true;
+      }
+      return false;
+    }
 
     document.querySelectorAll('.track-dirty').forEach((el) => {
       el.addEventListener('input', () => dirtyFields.add(el.id));
@@ -1112,6 +1359,24 @@
       toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
     }
 
+    function scaricaPaginaHtml() {
+      const base = (ultimoStato && ultimoStato.wifiIp && ultimoStato.wifiIp !== 'Disconnesso')
+        ? ('http://' + ultimoStato.wifiIp)
+        : (session ? session.dbUrl : window.location.origin);
+      const htmlDoc = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'serra-smart.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('File serra-smart.html scaricato (' + base + ')');
+    }
+
+    // ================= LOGIN & FIREBASE =================
     function caricaCfgSalvata() {
       const DEFAULT_API_KEY = 'AIzaSyAMO-XVWYLlC8_ksLnjurUtzK8bDDRre8Q';
       const DEFAULT_DB_URL  = 'https://serra-setup-default-rtdb.europe-west1.firebasedatabase.app';
@@ -1168,6 +1433,7 @@
         document.getElementById('app-panel').style.display = 'block';
         if (window.innerWidth < 768) document.getElementById('mobile-nav').style.display = 'grid';
         dirtyFields.clear();
+        caricaStatoSbloccoDispositivo();
         await leggiStatoOra();
         clearInterval(timerPoll);
         timerPoll = setInterval(leggiStatoOra, 5000);
@@ -1232,6 +1498,7 @@
     }
 
     async function inviaComando(payload, confermaTxt = 'Comando inviato a Firebase') {
+      if (richiedeSblocco()) return;
       if (!session) return;
       await assicuraToken();
       try {
@@ -1476,6 +1743,11 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    function togglePass() {
+      const el = document.getElementById('wifi-pass');
+      el.type = el.type === 'password' ? 'text' : 'password';
+    }
+
     function aggiornaVisibilitaCalibrazione() {
       document.getElementById('cal-box').style.display = document.getElementById('sns-tipo').value === 'pct' ? 'grid' : 'none';
     }
@@ -1507,9 +1779,10 @@
         btn.disabled = true;
         sub.innerText = motivoBlocco;
       } else {
-        btn.disabled = false;
+        btn.disabled = !dispositivoAbilitato;
+        if (!dispositivoAbilitato) btn.classList.add('locked');
         btn.classList.toggle('on', !!attivo);
-        sub.innerText = attivo ? testoOn : testoOff;
+        sub.innerText = !dispositivoAbilitato ? 'Sola lettura' : (attivo ? testoOn : testoOff);
       }
     }
 
@@ -1521,23 +1794,26 @@
         <div class="b-card ${s.guasto ? 'warn' : ''}">
           <div class="b-top">
             <span class="b-label">${escHtml(s.nome)}</span>
-            <span class="chip ${s.guasto ? 'warn' : 'ok'}" style="padding:3px 8px;font-size:0.68rem;">GPIO ${s.pin}</span>
+            <button class="m-btn" style="width:26px;height:26px;" onclick="apriModalSensore(${s.idx})" title="Modifica">&#9998;</button>
           </div>
           <div>
             <div class="b-val" style="font-size:1.45rem;">${escHtml(s.valore)}</div>
-            <div class="b-sub" style="margin-top:6px;">${s.guasto ? 'Lettura anomala' : 'Sensore attivo'}</div>
+            <div class="b-sub" style="margin-top:6px;">GPIO ${s.pin}${s.guasto ? ' · Lettura anomala' : ''}</div>
           </div>
         </div>
       `).join('');
 
       document.getElementById('cnt-sns-extra').innerText = `${sensori.length} / 6`;
-      document.getElementById('sys-sns-list').innerHTML = sensori.length ? sensori.map((s) => `
+      document.getElementById('sys-sns-list').innerHTML = sensori.length ? sensori.map((s, pos) => `
         <div class="list-row">
           <div>
             <strong>${escHtml(s.nome)}</strong> · <span style="color:var(--cyan);font-weight:700;">${escHtml(s.valore)}</span>
             <div class="list-meta">GPIO ${s.pin} · Tipo: ${escHtml(String(s.tipo || '').toUpperCase())}${s.tipo === 'pct' ? ` (${s.minRaw}–${s.maxRaw})` : ''}</div>
           </div>
           <div class="mini-btns">
+            ${pos > 0 ? `<button class="m-btn" onclick="spostaSensore(${s.idx},-1)" title="Sposta su">&#8593;</button>` : ''}
+            ${pos < sensori.length - 1 ? `<button class="m-btn" onclick="spostaSensore(${s.idx},1)" title="Sposta giu">&#8595;</button>` : ''}
+            <button class="m-btn" onclick="apriModalSensore(${s.idx})" title="Modifica">&#9998;</button>
             <button class="m-btn del" onclick="eliminaSensore(${s.idx})" title="Elimina">&#10005;</button>
           </div>
         </div>
@@ -1545,14 +1821,14 @@
 
       const homeBtns = document.getElementById('home-extra-btns');
       homeBtns.innerHTML = bottoni.map((b) => {
-        const locked = bloccoGen || !!b.guasto;
+        const locked = bloccoGen || !!b.guasto || !dispositivoAbilitato;
         return `
           <button class="sw-card ${locked ? 'locked' : (b.stato ? 'on' : '')}" ${locked ? 'disabled' : ''} onclick="toggleExtra(${b.idx})">
             <div class="sw-left">
               <div class="sw-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg></div>
               <div style="min-width:0;">
                 <span class="sw-title">${escHtml(b.nome)}</span>
-                <span class="sw-sub">${b.guasto ? 'Guasto GPIO ' + b.pin : (locked ? 'Bloccato' : (b.stato ? 'Attivo · GPIO ' + b.pin : 'Spento · GPIO ' + b.pin))}</span>
+                <span class="sw-sub">${b.guasto ? 'Guasto GPIO ' + b.pin : (!dispositivoAbilitato ? 'Sola lettura' : (locked ? 'Bloccato' : (b.stato ? 'Attivo · GPIO ' + b.pin : 'Spento · GPIO ' + b.pin)))}</span>
               </div>
             </div>
             <div class="switch-pill"></div>
@@ -1561,14 +1837,16 @@
       }).join('');
 
       document.getElementById('cnt-btn-extra').innerText = `${bottoni.length} / 8`;
-      document.getElementById('sys-btn-list').innerHTML = bottoni.length ? bottoni.map((b) => `
+      document.getElementById('sys-btn-list').innerHTML = bottoni.length ? bottoni.map((b, pos) => `
         <div class="list-row">
           <div>
             <strong>${escHtml(b.nome)}</strong>
             <div class="list-meta">GPIO ${b.pin} · Stato: ${b.stato ? 'ON' : 'OFF'}</div>
           </div>
           <div class="mini-btns">
-            <button class="m-btn" onclick="toggleExtra(${b.idx})" title="Toggle">&#8644;</button>
+            ${pos > 0 ? `<button class="m-btn" onclick="spostaBottone(${b.idx},-1)" title="Sposta su">&#8593;</button>` : ''}
+            ${pos < bottoni.length - 1 ? `<button class="m-btn" onclick="spostaBottone(${b.idx},1)" title="Sposta giu">&#8595;</button>` : ''}
+            <button class="m-btn" onclick="apriModalBottone(${b.idx})" title="Modifica">&#9998;</button>
             <button class="m-btn del" onclick="eliminaBottone(${b.idx})" title="Elimina">&#10005;</button>
           </div>
         </div>
@@ -1578,9 +1856,8 @@
     function aggiornaInterfaccia(data) {
       ultimoStato = data;
       document.getElementById('conn-dot').classList.remove('offline');
-      document.getElementById('conn-text').innerText = data.apAttivo ? 'ESP32 in AP' : 'ESP32 Online';
+      document.getElementById('conn-text').innerText = data.apAttivo ? 'Modalita AP' : 'ESP32 Online';
       document.getElementById('clock-pill').innerText = data.dataOra || '--';
-      document.getElementById('ip-pill').innerText = 'IP: ' + (data.wifiIp || '--');
 
       const c1Alt = Number(data.c1Alt ?? 50), c1Min = Number(data.c1Min ?? 10), c1Alta = Number(data.c1Alta ?? 45), c1Max = Number(data.c1Max ?? 48);
       const c2Alt = Number(data.c2Alt ?? 50), c2Min = Number(data.c2Min ?? 10), c2Avvio = Number(data.c2Avvio ?? 20), c2Max = Number(data.c2Max ?? 48);
@@ -1672,17 +1949,20 @@
       aggiornaSwitchCard('ventola', 'sub-ventola', data.ventola, emergStop || cutoff || (!!data.bloccoCiclo && !bypass && !surr), motivoGen, 'Accesa', 'Spenta');
       document.getElementById('ico-ventola').classList.toggle('spin-on', !!data.ventola);
 
-      // Banner Allarmi
+      // Banner Allarmi Unificato
       const alerts = [];
       if (data.allarmeMaxC2) alerts.push({ lv: 'crit', txt: `CISTERNA 2 PIENA (${acq2.toFixed(1)} / ${fmtCm(c2Max)} cm): Pompa 1 bloccata!`, tab: 'home', btn: '' });
-      if (emergStop) alerts.push({ lv: 'crit', txt: 'ARRESTO DI EMERGENZA ATTIVO: tutte le uscite sono bloccate.', tab: 'sec', btn: 'Sicurezza' });
+      if (data.apAttivo) alerts.push({ lv: 'info', txt: 'Modalita AP Setup attiva (192.168.4.1). Configura il Wi-Fi di casa.', tab: 'sys', btn: 'Wi-Fi' });
+      if (emergStop) alerts.push({ lv: 'crit', txt: 'ARRESTO DI EMERGENZA ATTIVO: tutte le uscite sono bloccate.', tab: 'sec', btn: 'Sblocca' });
       if (cutoff) alerts.push({ lv: 'crit', txt: `CUT-OFF BATTERIA: tensione (${batV}V) sotto soglia minima!`, tab: 'sec', btn: 'Verifica' });
-      if (surr) alerts.push({ lv: 'crit', txt: `SURRISCALDAMENTO SERRA (${temp.toFixed(1)}°C): allarme calore attivo.`, tab: 'sec', btn: 'Sicurezza' });
+      if (surr) alerts.push({ lv: 'crit', txt: `SURRISCALDAMENTO SERRA (${temp.toFixed(1)}°C): ventola forzata e luci spente.`, tab: 'sec', btn: 'Sicurezza' });
+
       const haGuastiHw = !!(data.anomaliaClima || data.anomaliaUs1 || data.anomaliaUs2 || data.anomaliaBat || data.bloccoCiclo || (data.sensoriExtra||[]).some(s=>s.guasto) || (data.bottoniExtra||[]).some(b=>b.guasto));
       if (haGuastiHw) alerts.push({ lv: 'crit', txt: 'Anomalia sensori o blocco commutazioni rilevato.', tab: 'sec', btn: 'Diagnostica' });
-      if (!cutoff && data.allarmeBatBassa) alerts.push({ lv: 'warn', txt: `Batteria ausiliaria scarica (${batPct}%).`, tab: 'sec', btn: 'Batteria' });
+      if (!cutoff && data.allarmeBatBassa) alerts.push({ lv: 'warn', txt: `Batteria ausiliaria scarica (${batPct}%). Verificare ricarica.`, tab: 'sec', btn: 'Batteria' });
       if (!emergStop && data.notteAttiva) alerts.push({ lv: 'warn', txt: `Sospensione notturna attiva (${pad2(data.notteInizio)}:00 – ${pad2(data.notteFine)}:00).`, tab: 'auto', btn: 'Orari' });
-      if (data.allarmeAcqua) alerts.push({ lv: 'warn', txt: `Cisterna 1 al livello minimo (${fmtCm(c1Min)} cm).`, tab: 'home', btn: '' });
+      if (data.allarmeAcqua) alerts.push({ lv: 'warn', txt: `Cisterna 1 al livello minimo (${fmtCm(c1Min)} cm): Pompa 1 fermata.`, tab: 'home', btn: '' });
+      if (data.allarmeAcqua2) alerts.push({ lv: 'info', txt: `Cisterna 2 sotto livello minimo (${fmtCm(c2Min)} cm).`, tab: 'home', btn: '' });
       if (data.allarmeMaxC1) alerts.push({ lv: 'warn', txt: `Cisterna 1 oltre livello massimo (${fmtCm(c1Max)} cm).`, tab: 'home', btn: '' });
 
       const aWrap = document.getElementById('alerts-wrap');
@@ -1713,9 +1993,9 @@
       if (emergStop || cutoff || surr || haGuastiHw || data.allarmeMaxC2) {
         mp.classList.add('crit');
         mp.innerText = emergStop ? 'E-STOP ATTIVO' : (cutoff ? 'Cut-Off Bat' : (surr ? 'Allarme Calore' : (data.allarmeMaxC2 ? 'Cisterna 2 Piena' : 'Anomalia HW')));
-      } else if (batOn || data.notteAttiva || data.emergManuale) {
+      } else if (data.apAttivo || batOn || data.notteAttiva || data.emergManuale) {
         mp.classList.add('warn');
-        mp.innerText = batOn ? `Batteria ${batPct}%` : (data.notteAttiva ? 'Modo Notte' : 'Manuale');
+        mp.innerText = data.apAttivo ? 'Setup Wi-Fi' : (batOn ? `Batteria ${batPct}%` : (data.notteAttiva ? 'Modo Notte' : 'Manuale'));
       } else {
         mp.classList.add('ok');
         mp.innerText = 'Automatica';
@@ -1731,9 +2011,6 @@
       setValIfClean('notte-fine', Number(data.notteFine ?? 6));
       setValIfClean('soglia-surriscaldamento', Number(data.sogliaSurriscaldamento ?? 40).toFixed(1));
       setValIfClean('tensione-cutoff', Number(data.tensioneCutoff ?? 3.25).toFixed(2));
-      setValIfClean('f-auto-bat', String(!!data.autoBatGuasto));
-      setValIfClean('f-bypass', String(!!data.emergBypass));
-      setValIfClean('f-emerg-man', String(!!data.emergManuale));
       setValIfClean('c1-alt', c1Alt.toFixed(1));
       setValIfClean('c1-min', c1Min.toFixed(1));
       setValIfClean('c1-alta', c1Alta.toFixed(1));
@@ -1742,6 +2019,7 @@
       setValIfClean('c2-min', c2Min.toFixed(1));
       setValIfClean('c2-avvio', c2Avvio.toFixed(1));
       setValIfClean('c2-max', c2Max.toFixed(1));
+      if (data.wifiSsid) setValIfClean('wifi-ssid', data.wifiSsid);
 
       const intMin = Number(data.soilIntervalloMin ?? 50).toFixed(0);
       const durMin = Number(data.soilDurataMin ?? 2).toFixed(1);
@@ -1777,14 +2055,28 @@
       setDiag('dg-ciclo', data.bloccoCiclo, 'BLOCCATO');
       setDiag('dg-cutoff', cutoff, 'ATTIVO');
 
-      const emMode = document.getElementById('badge-emerg-mode');
+      const emMode = document.getElementById('btn-emerg-mode');
       emMode.className = 'chip ' + (data.emergManuale ? 'warn' : 'ok');
       emMode.innerText = data.emergManuale ? 'Modalita: Manuale' : 'Modalita: Autonoma';
 
       document.getElementById('btn-emerg-bat').classList.toggle('blue-on', batOn);
       document.getElementById('st-em-bat').innerText = batOn ? `ON (${batPct}%)` : `OFF (${batPct}%)`;
-      document.getElementById('btn-emerg-stop-tile').classList.toggle('active', emergStop);
-      document.getElementById('st-em-stop').innerText = emergStop ? 'ON' : 'OFF';
+
+      document.getElementById('btn-auto-bat').classList.toggle('blue-on', !!data.autoBatGuasto);
+      document.getElementById('st-auto-bat').innerText = data.autoBatGuasto ? 'ON' : 'OFF';
+
+      document.getElementById('btn-emerg-bypass').classList.toggle('active', bypass);
+      document.getElementById('st-em-byp').innerText = bypass ? 'ATTIVO' : 'OFF';
+
+      document.getElementById('btn-emerg-calore').classList.toggle('active', surr || !!data.ventola);
+      document.getElementById('st-em-vent').innerText = data.ventola ? 'ACCESA' : 'SPENTA';
+
+      const wb = document.getElementById('wifi-badge');
+      wb.className = 'chip ' + (data.apAttivo ? 'warn' : 'ok');
+      wb.innerText = data.apAttivo ? 'AP Captive' : 'Connesso';
+      document.getElementById('wifi-current-info').innerText = data.apAttivo
+        ? `Rete AP: Serra-Setup (192.168.4.1) · Rete target: ${data.wifiSsid || '--'}`
+        : `Connesso a: ${data.wifiSsid || '--'} · Indirizzo IP: ${data.wifiIp || '--'}`;
 
       renderExtraLists(data.sensoriExtra || [], data.bottoniExtra || [], bloccoGen);
     }
@@ -1796,6 +2088,14 @@
 
     function toggleExtra(idx) {
       inviaComando({ action: 'toggle-extra', idx: Number(idx) }, 'Comando modulo extra inviato');
+    }
+
+    function salvaWifi() {
+      const ssid = document.getElementById('wifi-ssid').value.trim();
+      const pass = document.getElementById('wifi-pass').value;
+      if (!ssid) { showToast('Inserisci il nome della rete Wi-Fi', true); return; }
+      clearDirty(['wifi-ssid', 'wifi-pass']);
+      inviaComando({ action: 'set-wifi', ssid, pass }, `Configurazione Wi-Fi "${ssid}" inviata`);
     }
 
     function toggleSoilAuto() {
@@ -1887,6 +2187,18 @@
       }, 'Default cisterne inviati');
     }
 
+    function toggleEmergMode() {
+      const next = !(ultimoStato && ultimoStato.emergManuale);
+      inviaComando({
+        action: 'set-sicurezza',
+        sogliaSurriscaldamento: parseFloat(document.getElementById('soglia-surriscaldamento').value) || 40,
+        tensioneCutoff: parseFloat(document.getElementById('tensione-cutoff').value) || 3.25,
+        autoBatGuasto: !!(ultimoStato ? ultimoStato.autoBatGuasto : true),
+        emergBypass: !!(ultimoStato ? ultimoStato.emergBypass : false),
+        emergManuale: next
+      }, next ? 'Modalita manuale attiva' : 'Modalita autonoma attiva');
+    }
+
     function comandoEmergenza(cmd) {
       inviaComando({ emergCmd: cmd }, `Comando sicurezza (${cmd}) inviato`);
     }
@@ -1895,14 +2207,14 @@
       const s = parseFloat(document.getElementById('soglia-surriscaldamento').value);
       const c = parseFloat(document.getElementById('tensione-cutoff').value);
       if (isNaN(s) || s < 25 || s > 75 || isNaN(c) || c < 2.5 || c > 4.5) { showToast('Soglie sicurezza non valide', true); return; }
-      clearDirty(['soglia-surriscaldamento', 'tensione-cutoff', 'f-auto-bat', 'f-bypass', 'f-emerg-man']);
+      clearDirty(['soglia-surriscaldamento', 'tensione-cutoff']);
       inviaComando({
         action: 'set-sicurezza',
         sogliaSurriscaldamento: s,
         tensioneCutoff: c,
-        autoBatGuasto: document.getElementById('f-auto-bat').value === 'true',
-        emergBypass: document.getElementById('f-bypass').value === 'true',
-        emergManuale: document.getElementById('f-emerg-man').value === 'true'
+        autoBatGuasto: !!(ultimoStato ? ultimoStato.autoBatGuasto : true),
+        emergBypass: !!(ultimoStato ? ultimoStato.emergBypass : false),
+        emergManuale: !!(ultimoStato ? ultimoStato.emergManuale : false)
       }, 'Soglie sicurezza inviate');
     }
 
@@ -1913,6 +2225,23 @@
       inviaComando({ action: 'add-btn', nome, pin }, `Attuatore "${nome}" aggiunto`);
       document.getElementById('nuovo-nome').value = '';
       document.getElementById('nuovo-pin').value = '';
+    }
+
+    function apriModalBottone(idx) {
+      if (richiedeSblocco() || !ultimoStato) return;
+      const b = (ultimoStato.bottoniExtra || []).find((x) => x.idx === idx);
+      if (!b) return;
+      modalCtx = { type: 'btn', idx };
+      document.getElementById('modal-title').innerText = 'Modifica Attuatore';
+      document.getElementById('modal-body').innerHTML = `
+        <div class="field" style="margin-bottom:10px;"><label>Nome Attuatore</label><input type="text" id="md-nome" maxlength="28" value="${escHtml(b.nome)}"></div>
+        <div class="field"><label>Pin GPIO (0–33)</label><input type="number" id="md-pin" min="0" max="33" value="${b.pin}"></div>
+      `;
+      document.getElementById('edit-modal').classList.add('open');
+    }
+
+    function spostaBottone(idx, dir) {
+      inviaComando({ action: 'move-btn', idx: Number(idx), dir: Number(dir) }, 'Ordine attuatore aggiornato');
     }
 
     function eliminaBottone(idx) {
@@ -1929,6 +2258,58 @@
       inviaComando({ action: 'add-sns', nome, pin, tipo, minRaw, maxRaw }, `Sensore "${nome}" aggiunto`);
       document.getElementById('sns-nome').value = '';
       document.getElementById('sns-pin').value = '';
+    }
+
+    function apriModalSensore(idx) {
+      if (richiedeSblocco() || !ultimoStato) return;
+      const s = (ultimoStato.sensoriExtra || []).find((x) => x.idx === idx);
+      if (!s) return;
+      modalCtx = { type: 'sns', idx };
+      document.getElementById('modal-title').innerText = 'Modifica Sensore';
+      document.getElementById('modal-body').innerHTML = `
+        <div class="field" style="margin-bottom:10px;"><label>Nome Sensore</label><input type="text" id="md-nome" maxlength="28" value="${escHtml(s.nome)}"></div>
+        <div class="form-row">
+          <div class="field"><label>Pin GPIO (0–39)</label><input type="number" id="md-pin" min="0" max="39" value="${s.pin}"></div>
+          <div class="field"><label>Tipo</label>
+            <select id="md-tipo">
+              <option value="pct" ${s.tipo==='pct'?'selected':''}>Analogico (%)</option>
+              <option value="raw" ${s.tipo==='raw'?'selected':''}>Grezzo (0-4095)</option>
+              <option value="dig" ${s.tipo==='dig'?'selected':''}>Digitale</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <div class="field"><label>Min ADC (0%)</label><input type="number" id="md-min" min="0" max="4095" value="${s.minRaw}"></div>
+          <div class="field"><label>Max ADC (100%)</label><input type="number" id="md-max" min="0" max="4095" value="${s.maxRaw}"></div>
+        </div>
+      `;
+      document.getElementById('edit-modal').classList.add('open');
+    }
+
+    function chiudiModal() {
+      modalCtx = null;
+      document.getElementById('edit-modal').classList.remove('open');
+    }
+
+    function confermaModal() {
+      if (richiedeSblocco() || !modalCtx) return;
+      const nome = document.getElementById('md-nome').value.trim();
+      const pin = parseInt(document.getElementById('md-pin').value, 10);
+      if (!nome || isNaN(pin)) { showToast('Compila nome e pin', true); return; }
+
+      if (modalCtx.type === 'sns') {
+        const tipo = document.getElementById('md-tipo').value;
+        const minRaw = parseInt(document.getElementById('md-min').value, 10) || 0;
+        const maxRaw = parseInt(document.getElementById('md-max').value, 10) || 4095;
+        inviaComando({ action: 'edit-sns', idx: Number(modalCtx.idx), nome, pin, tipo, minRaw, maxRaw }, 'Sensore aggiornato');
+      } else {
+        inviaComando({ action: 'edit-btn', idx: Number(modalCtx.idx), nome, pin }, 'Attuatore aggiornato');
+      }
+      chiudiModal();
+    }
+
+    function spostaSensore(idx, dir) {
+      inviaComando({ action: 'move-sns', idx: Number(idx), dir: Number(dir) }, 'Ordine sensore aggiornato');
     }
 
     function eliminaSensore(idx) {
