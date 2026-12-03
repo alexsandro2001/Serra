@@ -1436,7 +1436,7 @@
         caricaStatoSbloccoDispositivo();
         await leggiStatoOra();
         clearInterval(timerPoll);
-        timerPoll = setInterval(leggiStatoOra, 5000);
+        timerPoll = setInterval(leggiStatoOra, 2000);
       } catch (e) {
         msg.innerText = 'Errore di rete durante il login.';
       }
@@ -1509,7 +1509,7 @@
         });
         if (res.ok) {
           showToast(confermaTxt);
-          setTimeout(leggiStatoOra, 1200);
+          setTimeout(leggiStatoOra, 600);
         } else {
           showToast('Errore invio comando (HTTP ' + res.status + ')', true);
         }
