@@ -438,15 +438,23 @@
     }
 
     function caricaCfgSalvata() {
-      try {
-        const raw = localStorage.getItem(STORAGE_CFG);
-        if (!raw) return;
-        const c = JSON.parse(raw);
-        if (c.apiKey) document.getElementById('cfg-apikey').value = c.apiKey;
-        if (c.dbUrl) document.getElementById('cfg-dburl').value = c.dbUrl;
-        if (c.email) document.getElementById('cfg-email').value = c.email;
-      } catch (e) {}
-    }
+  const DEFAULT_API_KEY = 'AIzaSyAMO-XVWYLlC8_ksLnjurUtzK8bDDRre8Q';
+  const DEFAULT_DB_URL  = 'https://serra-setup-default-rtdb.europe-west1.firebasedatabase.app';
+  const DEFAULT_EMAIL   = 'ale74.nobile@gmail.com';
+
+  document.getElementById('cfg-apikey').value = DEFAULT_API_KEY;
+  document.getElementById('cfg-dburl').value  = DEFAULT_DB_URL;
+  document.getElementById('cfg-email').value  = DEFAULT_EMAIL;
+
+  try {
+    const raw = localStorage.getItem(STORAGE_CFG);
+    if (!raw) return;
+    const c = JSON.parse(raw);
+    if (c.apiKey) document.getElementById('cfg-apikey').value = c.apiKey;
+    if (c.dbUrl)  document.getElementById('cfg-dburl').value  = c.dbUrl;
+    if (c.email)  document.getElementById('cfg-email').value  = c.email;
+  } catch (e) {}
+}
 
     async function loginFirebase() {
       const apiKey = document.getElementById('cfg-apikey').value.trim();
