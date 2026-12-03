@@ -26,7 +26,7 @@
       padding: 18px;
       line-height: 1.4;
     }
-    .wrap { max-width: 1040px; margin: 0 auto; }
+    .wrap { max-width: 1080px; margin: 0 auto; }
     .panel {
       background: var(--card);
       border: 1px solid var(--border);
@@ -80,6 +80,11 @@
     .grid-4 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
       gap: 10px;
     }
     .grid-2 {
@@ -186,10 +191,10 @@
 </head>
 <body>
   <div class="wrap">
-    <!-- LOGIN FIREBASE -->
+    <!-- LOGIN FIREBASE (SOLO EMAIL E PASSWORD VISIBILI) -->
     <div id="login-panel" class="panel login-card">
       <h2 class="title" style="margin-bottom:6px;">Serra Smart · Accesso Remoto</h2>
-      <p class="sub" style="margin-top:0;margin-bottom:16px;">Inserisci email e password per accedere alla serra.</p>
+      <p class="sub" style="margin-top:0;margin-bottom:16px;">Inserisci email e password per sincronizzare la serra.</p>
 
       <div class="field" style="display:none;">
         <label for="cfg-apikey">Firebase Web API Key</label>
@@ -242,6 +247,7 @@
 
       <div class="tabs">
         <button class="tab-btn active" data-pane="panoramica" onclick="apriPane('panoramica')">Panoramica &amp; Attuatori</button>
+        <button class="tab-btn" data-pane="meteo" onclick="apriPane('meteo')">Meteo &amp; Clima</button>
         <button class="tab-btn" data-pane="automazioni" onclick="apriPane('automazioni')">Automazioni &amp; Soglie</button>
         <button class="tab-btn" data-pane="sicurezza" onclick="apriPane('sicurezza')">Sicurezza &amp; Emergenze</button>
         <button class="tab-btn" data-pane="extra" onclick="apriPane('extra')">Moduli Extra</button>
@@ -260,6 +266,18 @@
             <div class="stat"><small>Batteria Aux</small><strong id="v-bat">-- %</strong><span id="s-bat">-- V</span></div>
             <div class="stat"><small>Cisterna 1</small><strong id="v-c1">-- cm</strong><span id="s-c1">Min -- / Max -- cm</span></div>
             <div class="stat"><small>Cisterna 2</small><strong id="v-c2">-- cm</strong><span id="s-c2">Min -- / Max -- cm</span></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <h3 style="margin:0;">Riepilogo Meteo &amp; Clima</h3>
+            <span id="m-badge-stato" class="badge">In attesa</span>
+          </div>
+          <div class="grid-3">
+            <div class="stat"><small>Condizione / Sintesi</small><strong id="m-cond">--</strong><span id="m-agg">Ultimo dato: --</span></div>
+            <div class="stat"><small>Temp / Umidità Aria</small><strong id="m-tu">-- °C · -- %</strong><span id="m-soglie">Soglie ventola: -- °C · -- %</span></div>
+            <div class="stat"><small>Ventola / Parametri Extra</small><strong id="m-vent">--</strong><span id="m-extra-info">Pressione / Vento / Pioggia: --</span></div>
           </div>
         </div>
 
@@ -299,7 +317,35 @@
         </div>
       </section>
 
-      <!-- TAB 2: AUTOMAZIONI & SOGLIE -->
+      <!-- TAB 2: METEO & CLIMA -->
+      <section id="pane-meteo" class="pane">
+        <div class="grid-2">
+          <div class="panel">
+            <h3 style="margin:0 0 10px;">Dati Meteo &amp; Ambientali Live</h3>
+            <div class="grid-4">
+              <div class="stat"><small>Temperatura</small><strong id="mt-temp">-- °C</strong><span id="mt-temp-sub">Allarme: -- °C</span></div>
+              <div class="stat"><small>Umidità Aria</small><strong id="mt-hum">-- %</strong><span id="mt-hum-sub">Soglia: -- %</span></div>
+              <div class="stat"><small>Stato Ventola</small><strong id="mt-vent">--</strong><span id="mt-vent-sub">Controllo auto/manuale</span></div>
+              <div class="stat"><small>Sensore DHT</small><strong id="mt-dht">--</strong><span id="mt-ora">Agg: --</span></div>
+            </div>
+            <div id="mt-extra-grid" class="grid-4" style="margin-top:10px;"></div>
+          </div>
+
+          <div class="panel">
+            <h3 style="margin:0 0 8px;">Soglie Clima &amp; Ventola Automatica</h3>
+            <div class="grid-form">
+              <div class="field"><label for="fm-temp">Soglia Temp (°C)</label><input id="fm-temp" type="number" step="0.5" min="5" max="60"></div>
+              <div class="field"><label for="fm-hum">Soglia Umidità (%)</label><input id="fm-hum" type="number" step="1" min="10" max="100"></div>
+            </div>
+            <div class="btn-row">
+              <button onclick="salvaClimaDaMeteo()">Salva Soglie Clima</button>
+              <button class="sec" onclick="inviaComando({dev:'ventola'})">Toggle Ventola</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: AUTOMAZIONI & SOGLIE -->
       <section id="pane-automazioni" class="pane">
         <div class="grid-2">
           <!-- CLIMA -->
@@ -360,7 +406,7 @@
         </div>
       </section>
 
-      <!-- TAB 3: SICUREZZA & EMERGENZE -->
+      <!-- TAB 4: SICUREZZA & EMERGENZE -->
       <section id="pane-sicurezza" class="pane">
         <div class="grid-2">
           <div class="panel">
@@ -387,7 +433,7 @@
         </div>
       </section>
 
-      <!-- TAB 4: MODULI EXTRA -->
+      <!-- TAB 5: MODULI EXTRA -->
       <section id="pane-extra" class="pane">
         <div class="grid-2">
           <div class="panel">
@@ -609,8 +655,12 @@
         if (el && el.id !== activeId) el.checked = !!v;
       };
 
-      setVal('f-temp', Number(d.sogliaTemp ?? 28).toFixed(1));
-      setVal('f-hum', Number(d.sogliaHum ?? 75).toFixed(0));
+      const tStr = Number(d.sogliaTemp ?? 28).toFixed(1);
+      const hStr = Number(d.sogliaHum ?? 75).toFixed(0);
+      setVal('f-temp', tStr);
+      setVal('f-hum', hStr);
+      setVal('fm-temp', tStr);
+      setVal('fm-hum', hStr);
 
       setChk('f-soil-auto', d.soilAuto);
       setVal('f-soil-int', Number(d.soilIntervalloMin ?? 50).toFixed(0));
@@ -638,6 +688,54 @@
       setChk('f-emerg-man', d.emergManuale);
 
       formInizializzato = true;
+    }
+
+    function renderMeteo(d) {
+      const tempNum = Number(d.temp ?? 0);
+      const humNum = Number(d.hum ?? 0);
+      const sogliaT = Number(d.sogliaTemp ?? 28);
+      const sogliaH = Number(d.sogliaHum ?? 75);
+      const maxT = Number(d.sogliaSurriscaldamento ?? 40);
+      const ventOn = !!d.ventola;
+      const anomClima = !!d.anomaliaClima;
+      const mObj = (d.meteo && typeof d.meteo === 'object') ? d.meteo : {};
+
+      const cond = d.meteoCond || d.condizioneMeteo || mObj.condizione || mObj.descrizione ||
+        (anomClima ? 'Anomalia DHT' : (d.surriscaldamento ? 'Caldo estremo' : (ventOn ? 'Ventilazione attiva' : 'Clima regolare')));
+
+      const mBadge = document.getElementById('m-badge-stato');
+      mBadge.className = 'badge ' + (anomClima || d.surriscaldamento ? 'err' : 'ok');
+      mBadge.innerText = anomClima ? 'Anomalia DHT' : (d.surriscaldamento ? 'Surriscaldamento' : 'Clima OK');
+
+      document.getElementById('m-cond').innerText = String(cond);
+      document.getElementById('m-agg').innerText = 'Aggiornamento: ' + (d.dataOra || '--');
+      document.getElementById('m-tu').innerText = `${tempNum.toFixed(1)} °C · ${humNum.toFixed(0)} %`;
+      document.getElementById('m-soglie').innerText = `Soglie ventola: ${sogliaT.toFixed(1)} °C · ${sogliaH.toFixed(0)} %`;
+      document.getElementById('m-vent').innerText = ventOn ? 'Ventola ON' : 'Ventola OFF';
+
+      const extraParts = [];
+      const press = d.pressione ?? d.press ?? mObj.pressione;
+      const wind = d.vento ?? d.wind ?? mObj.vento;
+      const rain = d.pioggia ?? d.rain ?? mObj.pioggia;
+      if (press !== undefined && press !== null) extraParts.push(`Pressione: ${press} hPa`);
+      if (wind !== undefined && wind !== null) extraParts.push(`Vento: ${wind} km/h`);
+      if (rain !== undefined && rain !== null) extraParts.push(`Pioggia: ${rain} mm`);
+      document.getElementById('m-extra-info').innerText = extraParts.length ? extraParts.join(' · ') : 'Parametri extra non trasmessi';
+
+      document.getElementById('mt-temp').innerText = tempNum.toFixed(1) + ' °C';
+      document.getElementById('mt-temp-sub').innerText = `Soglia ventola ${sogliaT.toFixed(1)} · Allarme ${maxT.toFixed(0)} °C`;
+      document.getElementById('mt-hum').innerText = humNum.toFixed(0) + ' %';
+      document.getElementById('mt-hum-sub').innerText = `Soglia umidità: ${sogliaH.toFixed(0)} %`;
+      document.getElementById('mt-vent').innerText = ventOn ? 'Accesa' : 'Spenta';
+      document.getElementById('mt-vent-sub').innerText = d.emergManuale ? 'Modalità Manuale' : 'Controllo Automatico';
+      document.getElementById('mt-dht').innerText = anomClima ? 'GUASTO' : 'OK';
+      document.getElementById('mt-ora').innerText = 'Agg: ' + (d.dataOra || '--');
+
+      const cardsExtra = [];
+      if (press !== undefined && press !== null) cardsExtra.push(`<div class="stat"><small>Pressione</small><strong>${esc(press)} hPa</strong><span>Barometro</span></div>`);
+      if (wind !== undefined && wind !== null) cardsExtra.push(`<div class="stat"><small>Vento</small><strong>${esc(wind)} km/h</strong><span>Anemometro</span></div>`);
+      if (rain !== undefined && rain !== null) cardsExtra.push(`<div class="stat"><small>Pioggia</small><strong>${esc(rain)} mm</strong><span>Pluviometro</span></div>`);
+      document.getElementById('mt-extra-grid').innerHTML = cardsExtra.join('');
     }
 
     function renderStato(d) {
@@ -670,6 +768,8 @@
       document.getElementById('s-c1').innerText = `Min ${Number(d.c1Min ?? 0).toFixed(1)} / Max ${Number(d.c1Max ?? 0).toFixed(1)} cm`;
       document.getElementById('v-c2').innerText = Number(d.acqua2 ?? 0).toFixed(1) + ' cm';
       document.getElementById('s-c2').innerText = `Min ${Number(d.c2Min ?? 0).toFixed(1)} / Max ${Number(d.c2Max ?? 0).toFixed(1)} cm`;
+
+      renderMeteo(d);
 
       const swMap = [
         ['pompa', !!d.pompa, d.pompa ? 'Attiva' : 'Spenta'],
@@ -763,6 +863,14 @@
         action: 'set-clima',
         sogliaTemp: parseFloat(document.getElementById('f-temp').value),
         sogliaHum: parseFloat(document.getElementById('f-hum').value)
+      });
+    }
+
+    function salvaClimaDaMeteo() {
+      inviaComando({
+        action: 'set-clima',
+        sogliaTemp: parseFloat(document.getElementById('fm-temp').value),
+        sogliaHum: parseFloat(document.getElementById('fm-hum').value)
       });
     }
 
