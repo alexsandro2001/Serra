@@ -34,6 +34,17 @@
       padding: 16px;
       margin-bottom: 16px;
     }
+    .login-card {
+      max-width: 440px;
+      margin: 48px auto;
+      padding: 24px;
+    }
+    .login-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
     .topbar {
       display: flex;
       justify-content: space-between;
@@ -176,31 +187,35 @@
 <body>
   <div class="wrap">
     <!-- LOGIN FIREBASE -->
-    <div id="login-panel" class="panel" style="max-width:560px;margin:24px auto;">
+    <div id="login-panel" class="panel login-card">
       <h2 class="title" style="margin-bottom:6px;">Serra Smart · Accesso Remoto</h2>
-      <p class="sub" style="margin-top:0;">Connessione a Firebase Realtime Database (`/serra/stato` e `/serra/comandi`).</p>
-      <div class="field" style="margin-bottom:8px;">
+      <p class="sub" style="margin-top:0;margin-bottom:16px;">Inserisci email e password per accedere alla serra.</p>
+
+      <div class="field" style="display:none;">
         <label for="cfg-apikey">Firebase Web API Key</label>
         <input id="cfg-apikey" type="text" placeholder="AIzaSy...">
       </div>
-      <div class="field" style="margin-bottom:8px;">
+      <div class="field" style="display:none;">
         <label for="cfg-dburl">Firebase Database URL</label>
         <input id="cfg-dburl" type="text" placeholder="https://tuo-progetto-default-rtdb.firebaseio.com">
       </div>
-      <div class="grid-form">
+
+      <div class="login-stack">
         <div class="field">
           <label for="cfg-email">Email</label>
-          <input id="cfg-email" type="email" placeholder="utente@esempio.com">
+          <input id="cfg-email" type="email" placeholder="utente@esempio.com" autocomplete="username">
         </div>
         <div class="field">
           <label for="cfg-pass">Password</label>
-          <input id="cfg-pass" type="password" placeholder="Password">
+          <input id="cfg-pass" type="password" placeholder="Password" autocomplete="current-password">
         </div>
       </div>
-      <div class="chk-line">
+
+      <div class="chk-line" style="display:none;">
         <input id="cfg-ricorda" type="checkbox" checked>
         <label for="cfg-ricorda">Ricorda API Key, URL ed Email su questo browser</label>
       </div>
+
       <button onclick="loginFirebase()" style="width:100%;">Accedi e Sincronizza</button>
       <div id="login-msg" class="status-bar"></div>
     </div>
@@ -465,7 +480,7 @@
       const msg = document.getElementById('login-msg');
 
       if (!apiKey || !dbUrl || !email || !password) {
-        msg.innerText = 'Compila API Key, Database URL, Email e Password.';
+        msg.innerText = 'Compila Email e Password.';
         return;
       }
 
