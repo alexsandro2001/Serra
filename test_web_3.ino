@@ -28,239 +28,172 @@
  * ============================================================================
  */
 
-// ================= CONFIGURAZIONE WI-FI, AP CAPTIVE & NTP =================
-const char* DEFAULT_SSID = SECRET_DEFAULT_SSID;
-const char* DEFAULT_PASS = SECRET_DEFAULT_PASS;
-char wifiSsid[33] = "";
-char wifiPass[65] = "";
-bool riconnessioneWifiRichiesta = false;
-
-const char* AP_SSID = SECRET_AP_SSID;
-const char* AP_PASS = SECRET_AP_PASS;
-const byte  DNS_PORT = 53;
-bool apAttivo = false;
-
-const char* ntpServer1 = "pool.ntp.org";
-const char* ntpServer2 = "time.google.com";
-const char* fusoOrarioTZ = "CET-1CEST,M3.5.0,M10.5.0/3";
-
-const unsigned long WIFI_TENTATIVO_MS = 15000UL;
-const unsigned long WIFI_RIAVVIO_MS   = 120000UL;
-unsigned long ultimoWifiOkMs        = 0;
-unsigned long ultimoTentativoWifiMs = 0;
-
-// ================= IMPOSTAZIONI HARDWARE =================
-#define SIMULA_SENSORI false
+#define SIMULA_SENSORI    false
 #define SIMULA_ULTRASUONI false
-#define SIMULA_BATTERIA false
+#define SIMULA_BATTERIA   false
+#define ENABLE_FIREBASE   true
 
-#define DHTPIN 27
+#define DHTPIN  27
 #define DHTTYPE DHT11
-DHT dht(DHTPIN, DHTTYPE);
-Preferences prefs;
 
-// Batteria ausiliaria & Cut-off
-const int   PIN_BATTERIA          = 35;
-const int   PIN_RELE_BATTERIA     = 26;
-const float PARTITORE_BATTERIA    = 2.0f;
-const float BATTERIA_MIN_V        = 3.20f;
-const float BATTERIA_MAX_V        = 4.20f;
-const int   SOGLIA_BATTERIA_BASSA = 20;
-const int   SOGLIA_BATTERIA_CRIT  = 10;
+constexpr int PIN_POMPA         = 2;
+constexpr int PIN_LUCE          = 4;
+constexpr int PIN_VENTOLA       = 5;
+constexpr int PIN_POMPA2        = 18;
+constexpr int PIN_TRIG          = 19;
+constexpr int PIN_ECHO          = 21;
+constexpr int PIN_TRIG2         = 22;
+constexpr int PIN_ECHO2         = 23;
+constexpr int PIN_POMPA_TRAVASO = 25;
+constexpr int PIN_RELE_BATTERIA = 26;
+constexpr int PIN_BATTERIA      = 35;
 
-float tensioneCutoffBatteriaV = 3.25f;
-float tensioneBatteriaV       = 0.0f;
-int   percentualeBatteria     = 0;
-bool  batteriaAusiliariaOn     = false;
-bool  allarmeBatteriaBassa     = false;
-bool  allarmeBatteriaCrit      = false;
-bool  cutoffBatteriaAttivo     = false;
-bool  anomaliaTensioneBat      = false;
+constexpr float PARTITORE_BATTERIA = 2.0f;
+constexpr float BATTERIA_MIN_V     = 3.20f;
+constexpr float BATTERIA_MAX_V     = 4.20f;
+constexpr int   SOGLIA_BAT_BASSA   = 20;
+constexpr int   SOGLIA_BAT_CRIT    = 10;
 
-// Protezioni termiche e guasti / anomalie
-float sogliaSurriscaldamentoC = 40.0f;
-bool  allarmeSurriscaldamento = false;
-bool  anomaliaSensoreClima    = false;
-bool  anomaliaUltrasuoni1     = false;
-bool  anomaliaUltrasuoni2     = false;
-bool  bloccoCicloRapidoUscite = false;
+constexpr float DEFAULT_C1_ALT = 50.0f, DEFAULT_C1_MIN = 10.0f, DEFAULT_C1_ALTA = 45.0f, DEFAULT_C1_MAX = 48.0f;
+constexpr float DEFAULT_C2_ALT = 50.0f, DEFAULT_C2_MIN = 10.0f, DEFAULT_C2_AVVIO = 20.0f, DEFAULT_C2_MAX = 48.0f;
 
-const uint8_t MAX_COMMUTAZIONI_MINUTO = 14;
-uint8_t       contatoreCommutazioni   = 0;
-unsigned long finestaCommutazioniMs   = 0;
+constexpr uint8_t MAX_COMMUTAZIONI_MIN = 14;
+constexpr int     MAX_BOTTONI_EXTRA    = 8;
+constexpr int     MAX_SENSORI_EXTRA    = 6;
+constexpr byte    DNS_PORT             = 53;
 
-// Bottoni e sensori extra
-const int MAX_BOTTONI_EXTRA = 8;
+constexpr unsigned long WIFI_TENTATIVO_MS = 15000UL;
+constexpr unsigned long WIFI_RIAVVIO_MS   = 120000UL;
+constexpr unsigned long FIREBASE_SYNC_MS  = 4500UL;
+constexpr unsigned long FIREBASE_TOKEN_MS = 50UL * 60UL * 1000UL;
+constexpr unsigned long CONTROLLO_MS      = 2000UL;
+
 struct BottoneExtra {
   bool attivo;
   char nome[32];
-  int pin;
+  int  pin;
   bool stato;
   bool guastoPin;
 };
-BottoneExtra bottoniExtra[MAX_BOTTONI_EXTRA];
 
-const int MAX_SENSORI_EXTRA = 6;
 struct SensoreExtra {
   bool attivo;
   char nome[32];
-  int pin;
+  int  pin;
   char tipo[8];
-  int minRaw;
-  int maxRaw;
-  int ultimoPct;
+  int  minRaw;
+  int  maxRaw;
+  int  ultimoPct;
   bool guastoLettura;
 };
-SensoreExtra sensoriExtra[MAX_SENSORI_EXTRA];
 
-// Soglie e automazioni
-float sogliaTempVentolaC  = 28.0f;
-float sogliaHumVentolaPct = 75.0f;
-
-bool  irrigazioneSoilAuto      = false;
-float sogliaSoilTargetPct      = 60.0f;
-float pausaSoilOre             = 4.0f;
-float intervalloLetturaSoilMin = 50.0f;
-float durataPompaSoilMin       = 2.0f;
-
-unsigned long ultimoControlloSoilMs      = 0;
-unsigned long inizioPompaSoilMs          = 0;
-bool          primaLetturaSoilFatta      = false;
-bool          inIrrigazioneSoilAttiva    = false;
-bool          inAttesaRiletturaPostPompa = false;
-
-bool sospensioneNotteAttiva = false;
-int  oraInizioNotte          = 22;
-int  oraFineNotte            = 6;
-bool notteAttivaOra         = false;
-bool carichiSpentiPerNotte  = false;
-
-bool gestioneEmergenzaManuale = false;
-bool emergenzaStopAttivo      = false;
-bool bypassSicurezzaManuale   = false;
-bool autoBatteriaSuGuasto     = true;
-
-// Cisterne e soglie pompe (modificabili da sito e salvate in NVS)
-const float DEFAULT_C1_ALT_CM   = 50.0f;
-const float DEFAULT_C1_MIN_CM   = 10.0f;
-const float DEFAULT_C1_ALTA_CM  = 45.0f;
-const float DEFAULT_C1_MAX_CM   = 48.0f;
-
-const float DEFAULT_C2_ALT_CM   = 50.0f;
-const float DEFAULT_C2_MIN_CM   = 10.0f;
-const float DEFAULT_C2_AVVIO_CM = 20.0f;
-const float DEFAULT_C2_MAX_CM   = 48.0f;
-
-float altezzaCisternaCm  = DEFAULT_C1_ALT_CM;
-float sogliaMinimaCm     = DEFAULT_C1_MIN_CM;
-float sogliaAltaCm       = DEFAULT_C1_ALTA_CM;
-float sogliaMassimaC1Cm  = DEFAULT_C1_MAX_CM;
-
-float altezzaCisterna2Cm = DEFAULT_C2_ALT_CM;
-float sogliaMinimaC2Cm   = DEFAULT_C2_MIN_CM;
-float sogliaAvvioC2Cm    = DEFAULT_C2_AVVIO_CM;
-float sogliaMassimaC2Cm  = DEFAULT_C2_MAX_CM;
-
-// Pin attuatori e sensori fissi
-const int PIN_POMPA         = 2;
-const int PIN_LUCE          = 4;
-const int PIN_VENTOLA       = 5;
-const int PIN_POMPA2        = 18;
-const int PIN_POMPA_TRAVASO = 25;
-
-const int PIN_TRIG  = 19;
-const int PIN_ECHO  = 21;
-const int PIN_TRIG2 = 22;
-const int PIN_ECHO2 = 23;
-
-// Stato attuatori e misure
-bool statoPompa        = false;
-bool statoLuce         = false;
-bool statoVentola      = false;
-bool statoPompa2       = false;
-bool statoPompaTravaso = false;
-
-bool ventolaAutoAttiva        = false;
-bool ventolaSpentaManualmente = false;
-bool pompaAutoTerrenoAttiva   = false;
-bool inPausaSoilDopoTarget    = false;
-unsigned long finePausaSoilMs = 0;
-bool travasoAutomatico        = false;
-bool pompaSpentaManualmente  = false;
-
-float livelloAcquaCm  = 0.0f;
-float livelloAcqua2Cm = 0.0f;
-float ultimaTemp      = 23.5f;
-float ultimaHum       = 62.0f;
-int   ultimoSoilPct   = 45;
-
-bool allarmeAcqua  = false;
-bool allarmeAcqua2 = false;
-bool allarmeMaxC1  = false;
-bool allarmeMaxC2  = false;
-
-unsigned long ultimoControlloMs = 0;
-unsigned long ultimoSyncNtpMs   = 0;
-
+DHT dht(DHTPIN, DHTTYPE);
+Preferences prefs;
 WebServer server(80);
 DNSServer dnsServer;
 
-// Dichiarazioni anticipate per funzioni usate prima della definizione
-void impostaReleUscita(int pin, bool &statoVar, bool nuovoStato);
+char wifiSsid[33] = "";
+char wifiPass[65] = "";
+bool riconnessioneWifiRichiesta = false;
+bool apAttivo = false;
+const char* ntpServer1 = "pool.ntp.org";
+const char* ntpServer2 = "time.google.com";
+const char* fusoOrarioTZ = "CET-1CEST,M3.5.0,M10.5.0/3";
+unsigned long ultimoWifiOkMs = 0, ultimoTentativoWifiMs = 0, ultimoSyncNtpMs = 0;
+
+float tensioneCutoffBatteriaV = 3.25f, tensioneBatteriaV = 0.0f;
+int   percentualeBatteria = 0;
+bool  batteriaAusiliariaOn = false, allarmeBatteriaBassa = false, allarmeBatteriaCrit = false;
+bool  cutoffBatteriaAttivo = false, anomaliaTensioneBat = false, autoBatteriaSuGuasto = true;
+
+float sogliaSurriscaldamentoC = 40.0f;
+bool  allarmeSurriscaldamento = false, anomaliaSensoreClima = false;
+bool  anomaliaUltrasuoni1 = false, anomaliaUltrasuoni2 = false, bloccoCicloRapidoUscite = false;
+uint8_t       contatoreCommutazioni = 0;
+unsigned long finestaCommutazioniMs = 0;
+
+float sogliaTempVentolaC = 28.0f, sogliaHumVentolaPct = 75.0f;
+bool  irrigazioneSoilAuto = false, primaLetturaSoilFatta = false;
+bool  inIrrigazioneSoilAttiva = false, inAttesaRiletturaPostPompa = false, inPausaSoilDopoTarget = false;
+float sogliaSoilTargetPct = 60.0f, pausaSoilOre = 4.0f, intervalloLetturaSoilMin = 50.0f, durataPompaSoilMin = 2.0f;
+unsigned long ultimoControlloSoilMs = 0, inizioPompaSoilMs = 0, finePausaSoilMs = 0;
+
+bool sospensioneNotteAttiva = false, notteAttivaOra = false, carichiSpentiPerNotte = false;
+int  oraInizioNotte = 22, oraFineNotte = 6;
+
+bool gestioneEmergenzaManuale = false, emergenzaStopAttivo = false, bypassSicurezzaManuale = false;
+
+float altezzaCisternaCm = DEFAULT_C1_ALT, sogliaMinimaCm = DEFAULT_C1_MIN, sogliaAltaCm = DEFAULT_C1_ALTA, sogliaMassimaC1Cm = DEFAULT_C1_MAX;
+float altezzaCisterna2Cm = DEFAULT_C2_ALT, sogliaMinimaC2Cm = DEFAULT_C2_MIN, sogliaAvvioC2Cm = DEFAULT_C2_AVVIO, sogliaMassimaC2Cm = DEFAULT_C2_MAX;
+
+bool statoPompa = false, statoLuce = false, statoVentola = false, statoPompa2 = false, statoPompaTravaso = false;
+bool ventolaAutoAttiva = false, ventolaSpentaManualmente = false, pompaAutoTerrenoAttiva = false;
+bool travasoAutomatico = false, pompaSpentaManualmente = false;
+
+float livelloAcquaCm = 0.0f, livelloAcqua2Cm = 0.0f, ultimaTemp = 23.5f, ultimaHum = 62.0f;
+int   ultimoSoilPct = 45;
+bool  allarmeAcqua = false, allarmeAcqua2 = false, allarmeMaxC1 = false, allarmeMaxC2 = false;
+
+unsigned long ultimoControlloMs = 0;
+
+BottoneExtra bottoniExtra[MAX_BOTTONI_EXTRA];
+SensoreExtra sensoriExtra[MAX_SENSORI_EXTRA];
+
+String        firebaseIdToken = "";
+unsigned long ultimoFirebaseTokenMs = 0, ultimoFirebaseSyncMs = 0;
+
 void aggiornaBatteriaAusiliaria();
 void aggiornaClimaEVentola();
 void aggiornaLivelloAcqua();
 void aggiornaUmiditaTerreno();
 void gestisciIrrigazioneTerreno();
+inline bool isPinUscitaValido(int pin) { return pin >= 0 && pin <= 33; }
+inline bool isPinAdc1Valido(int pin)  { return pin >= 32 && pin <= 39; }
 
-// ================= UTILITY HARDWARE, WI-FI, AP & SICUREZZA =================
 int leggiMediaAnalogica(int pin, uint8_t campioni = 8) {
   long somma = 0;
   for (uint8_t i = 0; i < campioni; i++) {
     somma += analogRead(pin);
-    delayMicroseconds(120);
+    delayMicroseconds(100);
   }
   return (int)(somma / campioni);
 }
 
-bool isPinUscitaValido(int pin) {
-  return (pin >= 0 && pin <= 33);
+bool automazioniConsentite() {
+  return !emergenzaStopAttivo && !cutoffBatteriaAttivo &&
+         !gestioneEmergenzaManuale && !notteAttivaOra && !bloccoCicloRapidoUscite;
 }
 
-void registraCommutazione() {
+void impostaReleUscita(int pin, bool &statoVar, bool nuovoStato) {
+  if (!isPinUscitaValido(pin) || statoVar == nuovoStato) return;
+  statoVar = nuovoStato;
+  digitalWrite(pin, nuovoStato ? LOW : HIGH);
+
   unsigned long ora = millis();
   if ((ora - finestaCommutazioniMs) > 60000UL) {
     finestaCommutazioniMs = ora;
     contatoreCommutazioni = 0;
   }
-  contatoreCommutazioni++;
-  if (contatoreCommutazioni > MAX_COMMUTAZIONI_MINUTO && !bypassSicurezzaManuale) {
+  if (++contatoreCommutazioni > MAX_COMMUTAZIONI_MIN && !bypassSicurezzaManuale) {
     bloccoCicloRapidoUscite = true;
   }
 }
 
-void impostaReleUscita(int pin, bool &statoVar, bool nuovoStato) {
-  if (!isPinUscitaValido(pin)) return;
-  if (statoVar != nuovoStato) {
-    statoVar = nuovoStato;
-    digitalWrite(pin, nuovoStato ? LOW : HIGH);
-    registraCommutazione();
-  }
+void fermaPompa1() {
+  pompaAutoTerrenoAttiva = false;
+  inIrrigazioneSoilAttiva = false;
+  impostaReleUscita(PIN_POMPA, statoPompa, false);
 }
 
 void spegniUscitePerEmergenza(bool mantieniVentolaCalore = false) {
-  impostaReleUscita(PIN_POMPA, statoPompa, false);
-  pompaAutoTerrenoAttiva = false;
-  inIrrigazioneSoilAttiva = false;
+  fermaPompa1();
   impostaReleUscita(PIN_POMPA2, statoPompa2, false);
   impostaReleUscita(PIN_POMPA_TRAVASO, statoPompaTravaso, false);
   impostaReleUscita(PIN_LUCE, statoLuce, false);
-
   if (!mantieniVentolaCalore) {
     impostaReleUscita(PIN_VENTOLA, statoVentola, false);
     ventolaAutoAttiva = false;
   }
-
   for (int i = 0; i < MAX_BOTTONI_EXTRA; i++) {
     if (bottoniExtra[i].attivo && isPinUscitaValido(bottoniExtra[i].pin)) {
       impostaReleUscita(bottoniExtra[i].pin, bottoniExtra[i].stato, false);
@@ -273,12 +206,33 @@ void impostaLineaBatteria(bool accesa) {
   digitalWrite(PIN_RELE_BATTERIA, accesa ? HIGH : LOW);
 }
 
+void resetTuttiGuasti() {
+  bloccoCicloRapidoUscite = false;
+  cutoffBatteriaAttivo = false;
+  contatoreCommutazioni = 0;
+  anomaliaSensoreClima = anomaliaUltrasuoni1 = anomaliaUltrasuoni2 = anomaliaTensioneBat = false;
+  ventolaSpentaManualmente = false;
+  for (int i = 0; i < MAX_BOTTONI_EXTRA; i++) bottoniExtra[i].guastoPin = false;
+  for (int i = 0; i < MAX_SENSORI_EXTRA; i++) sensoriExtra[i].guastoLettura = false;
+}
+
+template <typename T>
+void compattaArray(T* arr, int n) {
+  int w = 0;
+  for (int r = 0; r < n; r++) {
+    if (arr[r].attivo) {
+      if (w != r) { arr[w] = arr[r]; arr[r].attivo = false; }
+      w++;
+    }
+  }
+}
+
 void caricaWifiNvs() {
   prefs.begin("serra_wifi", true);
-  String s = prefs.getString("ssid", DEFAULT_SSID);
-  String p = prefs.getString("pass", DEFAULT_PASS);
+  String s = prefs.getString("ssid", SECRET_DEFAULT_SSID);
+  String p = prefs.getString("pass", SECRET_DEFAULT_PASS);
   prefs.end();
-  if (s.length() == 0) s = DEFAULT_SSID;
+  if (s.isEmpty()) s = SECRET_DEFAULT_SSID;
   s.substring(0, 32).toCharArray(wifiSsid, sizeof(wifiSsid));
   p.substring(0, 64).toCharArray(wifiPass, sizeof(wifiPass));
 }
@@ -295,12 +249,11 @@ void salvaWifiNvs(const String &nuovoSsid, const String &nuovaPass) {
 void avviaAccessPointRecupero() {
   if (apAttivo) return;
   WiFi.mode(WIFI_AP_STA);
-  WiFi.softAP(AP_SSID, AP_PASS);
-  delay(150);
+  WiFi.softAP(SECRET_AP_SSID, SECRET_AP_PASS);
+  delay(120);
   dnsServer.setErrorReplyCode(DNSReplyCode::NoError);
   dnsServer.start(DNS_PORT, "*", WiFi.softAPIP());
   apAttivo = true;
-  Serial.println("AP Captive attivo: " + String(AP_SSID) + " | IP AP: " + WiFi.softAPIP().toString());
 }
 
 void spegniAccessPointRecupero() {
@@ -309,7 +262,6 @@ void spegniAccessPointRecupero() {
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
   apAttivo = false;
-  Serial.println("AP Captive disattivato: connesso alla rete Wi-Fi.");
 }
 
 void avviaConnessioneWifi() {
@@ -323,16 +275,9 @@ void avviaConnessioneWifi() {
     server.handleClient();
     yield();
   }
-  ultimoTentativoWifiMs = millis();
-  if (WiFi.status() == WL_CONNECTED) {
-    ultimoWifiOkMs = millis();
-    spegniAccessPointRecupero();
-    Serial.println("\nWi-Fi connesso: " + String(wifiSsid) + " | IP: " + WiFi.localIP().toString());
-  } else {
-    Serial.println("\nWi-Fi non raggiunto: avvio rete locale AP di configurazione.");
-    avviaAccessPointRecupero();
-    ultimoWifiOkMs = millis();
-  }
+  ultimoTentativoWifiMs = ultimoWifiOkMs = millis();
+  if (WiFi.status() == WL_CONNECTED) spegniAccessPointRecupero();
+  else avviaAccessPointRecupero();
 }
 
 void gestisciWatchdogWifi() {
@@ -342,21 +287,13 @@ void gestisciWatchdogWifi() {
     if (apAttivo) spegniAccessPointRecupero();
     return;
   }
-
-  if (!apAttivo) {
-    avviaAccessPointRecupero();
-    ultimoWifiOkMs = ora;
-  }
-
+  if (!apAttivo) { avviaAccessPointRecupero(); ultimoWifiOkMs = ora; }
   if ((ora - ultimoTentativoWifiMs) >= WIFI_TENTATIVO_MS) {
     ultimoTentativoWifiMs = ora;
-    Serial.println("Wi-Fi non connesso: nuovo tentativo su " + String(wifiSsid));
     WiFi.disconnect();
     WiFi.begin(wifiSsid, wifiPass);
   }
-
   if (!apAttivo && ((ora - ultimoWifiOkMs) >= WIFI_RIAVVIO_MS)) {
-    Serial.println("Watchdog Wi-Fi: assenza prolungata, riavvio ESP32...");
     spegniUscitePerEmergenza(false);
     delay(100);
     ESP.restart();
@@ -369,7 +306,1018 @@ String getHostBaseUrl() {
   return "http://192.168.4.1";
 }
 
-// ================= PAGINA WEB MODERNA (BENTO UI + TABS + METEO GIORNALIERO) =================
+void sincronizzaOraNtp() {
+  configTzTime(fusoOrarioTZ, ntpServer1, ntpServer2);
+  struct tm ti;
+  if (getLocalTime(&ti, 3500)) ultimoSyncNtpMs = millis();
+}
+
+String getDataOraFormattata() {
+  struct tm ti;
+  if (!getLocalTime(&ti, 30)) return apAttivo ? "Offline / AP" : "Sync NTP...";
+  char buf[20];
+  snprintf(buf, sizeof(buf), "%02d/%02d/%04d %02d:%02d", ti.tm_mday, ti.tm_mon + 1, ti.tm_year + 1900, ti.tm_hour, ti.tm_min);
+  return String(buf);
+}
+
+void aggiornaStatoNotte() {
+  struct tm ti;
+  if (!sospensioneNotteAttiva || gestioneEmergenzaManuale || !getLocalTime(&ti, 30)) {
+    notteAttivaOra = carichiSpentiPerNotte = false;
+    return;
+  }
+  int h = ti.tm_hour;
+  notteAttivaOra = (oraInizioNotte == oraFineNotte) ? true :
+    ((oraInizioNotte < oraFineNotte) ? (h >= oraInizioNotte && h < oraFineNotte) : (h >= oraInizioNotte || h < oraFineNotte));
+
+  if (notteAttivaOra && !carichiSpentiPerNotte) {
+    spegniUscitePerEmergenza(allarmeSurriscaldamento && !cutoffBatteriaAttivo);
+    carichiSpentiPerNotte = true;
+  } else if (!notteAttivaOra) {
+    carichiSpentiPerNotte = false;
+  }
+}
+
+void caricaConfigNvs() {
+  prefs.begin("serra_cfg", true);
+  sogliaTempVentolaC      = prefs.getFloat("sogliaTemp", 28.0f);
+  sogliaHumVentolaPct     = prefs.getFloat("sogliaHum", 75.0f);
+  sogliaSurriscaldamentoC = prefs.getFloat("maxTempC", 40.0f);
+  tensioneCutoffBatteriaV = prefs.getFloat("batCutV", 3.25f);
+  irrigazioneSoilAuto     = prefs.getBool("soilAuto", false);
+  sogliaSoilTargetPct     = prefs.getFloat("soilTarget", 60.0f);
+  pausaSoilOre            = prefs.getFloat("soilPausaOre", 4.0f);
+  intervalloLetturaSoilMin = prefs.getFloat("soilIntMin", 50.0f);
+  durataPompaSoilMin      = prefs.getFloat("soilDurMin", 2.0f);
+  sospensioneNotteAttiva  = prefs.getBool("notteAuto", false);
+  oraInizioNotte          = constrain(prefs.getInt("notteInizio", 22), 0, 23);
+  oraFineNotte            = constrain(prefs.getInt("notteFine", 6), 0, 23);
+  gestioneEmergenzaManuale = prefs.getBool("emergMan", false);
+  bypassSicurezzaManuale = prefs.getBool("emergByp", false);
+  batteriaAusiliariaOn    = prefs.getBool("batAusOn", false);
+  autoBatteriaSuGuasto    = prefs.getBool("autoBatG", true);
+  altezzaCisternaCm       = prefs.getFloat("c1Alt", DEFAULT_C1_ALT);
+  sogliaMinimaCm          = prefs.getFloat("c1Min", DEFAULT_C1_MIN);
+  sogliaAltaCm            = prefs.getFloat("c1Alta", DEFAULT_C1_ALTA);
+  sogliaMassimaC1Cm       = prefs.getFloat("c1Max", DEFAULT_C1_MAX);
+  altezzaCisterna2Cm      = prefs.getFloat("c2Alt", DEFAULT_C2_ALT);
+  sogliaMinimaC2Cm        = prefs.getFloat("c2Min", DEFAULT_C2_MIN);
+  sogliaAvvioC2Cm         = prefs.getFloat("c2Avvio", DEFAULT_C2_AVVIO);
+  sogliaMassimaC2Cm       = prefs.getFloat("c2Max", DEFAULT_C2_MAX);
+  prefs.end();
+}
+
+void salvaConfigNvs() {
+  prefs.begin("serra_cfg", false);
+  prefs.putFloat("sogliaTemp", sogliaTempVentolaC);
+  prefs.putFloat("sogliaHum", sogliaHumVentolaPct);
+  prefs.putFloat("maxTempC", sogliaSurriscaldamentoC);
+  prefs.putFloat("batCutV", tensioneCutoffBatteriaV);
+  prefs.putBool("soilAuto", irrigazioneSoilAuto);
+  prefs.putFloat("soilTarget", sogliaSoilTargetPct);
+  prefs.putFloat("soilPausaOre", pausaSoilOre);
+  prefs.putFloat("soilIntMin", intervalloLetturaSoilMin);
+  prefs.putFloat("soilDurMin", durataPompaSoilMin);
+  prefs.putBool("notteAuto", sospensioneNotteAttiva);
+  prefs.putInt("notteInizio", oraInizioNotte);
+  prefs.putInt("notteFine", oraFineNotte);
+  prefs.putBool("emergMan", gestioneEmergenzaManuale);
+  prefs.putBool("emergByp", bypassSicurezzaManuale);
+  prefs.putBool("batAusOn", batteriaAusiliariaOn);
+  prefs.putBool("autoBatG", autoBatteriaSuGuasto);
+  prefs.putFloat("c1Alt", altezzaCisternaCm);
+  prefs.putFloat("c1Min", sogliaMinimaCm);
+  prefs.putFloat("c1Alta", sogliaAltaCm);
+  prefs.putFloat("c1Max", sogliaMassimaC1Cm);
+  prefs.putFloat("c2Alt", altezzaCisterna2Cm);
+  prefs.putFloat("c2Min", sogliaMinimaC2Cm);
+  prefs.putFloat("c2Avvio", sogliaAvvioC2Cm);
+  prefs.putFloat("c2Max", sogliaMassimaC2Cm);
+  prefs.end();
+}
+
+void configuraPinSensoreExtra(int pin, const char* tipo) {
+  if (pin < 0 || pin > 39) return;
+  pinMode(pin, INPUT);
+  if (strcmp(tipo, "dig") != 0 && isPinAdc1Valido(pin)) {
+    analogSetPinAttenuation(pin, ADC_11db);
+  }
+}
+
+void salvaBottoniNvs() {
+  prefs.begin("serra_btn", false);
+  for (int i = 0; i < MAX_BOTTONI_EXTRA; i++) {
+    prefs.putBool(("att" + String(i)).c_str(), bottoniExtra[i].attivo);
+    prefs.putString(("nom" + String(i)).c_str(), bottoniExtra[i].nome);
+    prefs.putInt(("pin" + String(i)).c_str(), bottoniExtra[i].pin);
+  }
+  prefs.end();
+}
+
+void caricaBottoniPersonalizzati() {
+  prefs.begin("serra_btn", true);
+  for (int i = 0; i < MAX_BOTTONI_EXTRA; i++) {
+    bottoniExtra[i].attivo = prefs.getBool(("att" + String(i)).c_str(), false);
+    prefs.getString(("nom" + String(i)).c_str(), "").toCharArray(bottoniExtra[i].nome, sizeof(bottoniExtra[i].nome));
+    bottoniExtra[i].pin = prefs.getInt(("pin" + String(i)).c_str(), -1);
+    bottoniExtra[i].stato = bottoniExtra[i].guastoPin = false;
+    if (bottoniExtra[i].attivo && isPinUscitaValido(bottoniExtra[i].pin)) {
+      pinMode(bottoniExtra[i].pin, OUTPUT);
+      digitalWrite(bottoniExtra[i].pin, HIGH);
+    }
+  }
+  prefs.end();
+}
+
+void salvaSensoriNvs() {
+  prefs.begin("serra_sns", false);
+  for (int i = 0; i < MAX_SENSORI_EXTRA; i++) {
+    prefs.putBool(("att" + String(i)).c_str(), sensoriExtra[i].attivo);
+    prefs.putString(("nom" + String(i)).c_str(), sensoriExtra[i].nome);
+    prefs.putInt(("pin" + String(i)).c_str(), sensoriExtra[i].pin);
+    prefs.putString(("tip" + String(i)).c_str(), sensoriExtra[i].tipo);
+    prefs.putInt(("min" + String(i)).c_str(), sensoriExtra[i].minRaw);
+    prefs.putInt(("max" + String(i)).c_str(), sensoriExtra[i].maxRaw);
+  }
+  prefs.end();
+}
+
+void caricaSensoriPersonalizzati() {
+  prefs.begin("serra_sns", true);
+  for (int i = 0; i < MAX_SENSORI_EXTRA; i++) {
+    sensoriExtra[i].attivo = prefs.getBool(("att" + String(i)).c_str(), false);
+    prefs.getString(("nom" + String(i)).c_str(), "").toCharArray(sensoriExtra[i].nome, sizeof(sensoriExtra[i].nome));
+    sensoriExtra[i].pin = prefs.getInt(("pin" + String(i)).c_str(), -1);
+    prefs.getString(("tip" + String(i)).c_str(), "pct").toCharArray(sensoriExtra[i].tipo, sizeof(sensoriExtra[i].tipo));
+    sensoriExtra[i].minRaw = prefs.getInt(("min" + String(i)).c_str(), 0);
+    sensoriExtra[i].maxRaw = prefs.getInt(("max" + String(i)).c_str(), 4095);
+    sensoriExtra[i].ultimoPct = 0;
+    sensoriExtra[i].guastoLettura = false;
+    if (sensoriExtra[i].attivo) configuraPinSensoreExtra(sensoriExtra[i].pin, sensoriExtra[i].tipo);
+  }
+  prefs.end();
+}
+
+int calcolaPercentualeCalibrata(int rawVal, int minRaw, int maxRaw) {
+  return (maxRaw == minRaw) ? 0 : (int)constrain(map(rawVal, minRaw, maxRaw, 0, 100), 0L, 100L);
+}
+
+String leggiValoreSensoreExtraFormattato(SensoreExtra &sns) {
+  if (sns.pin < 0 || sns.pin > 39) { sns.guastoLettura = true; return "--"; }
+  if (strcmp(sns.tipo, "dig") == 0) {
+    sns.guastoLettura = false;
+    return digitalRead(sns.pin) == HIGH ? "ON (1)" : "OFF (0)";
+  }
+  int rawVal = leggiMediaAnalogica(sns.pin, 4);
+  sns.guastoLettura = (rawVal <= 2 || rawVal >= 4093);
+  if (strcmp(sns.tipo, "raw") == 0) return String(rawVal);
+  sns.ultimoPct = calcolaPercentualeCalibrata(rawVal, sns.minRaw, sns.maxRaw);
+  return String(sns.ultimoPct) + " %";
+}
+
+void aggiornaUmiditaTerreno() {
+  if (SIMULA_SENSORI) { ultimoSoilPct = 45 + random(-2, 3); return; }
+  for (int i = 0; i < MAX_SENSORI_EXTRA; i++) {
+    if (sensoriExtra[i].attivo && strcmp(sensoriExtra[i].tipo, "pct") == 0 && isPinAdc1Valido(sensoriExtra[i].pin)) {
+      int rawVal = leggiMediaAnalogica(sensoriExtra[i].pin, 4);
+      sensoriExtra[i].guastoLettura = (rawVal <= 2 || rawVal >= 4093);
+      ultimoSoilPct = sensoriExtra[i].ultimoPct = calcolaPercentualeCalibrata(rawVal, sensoriExtra[i].minRaw, sensoriExtra[i].maxRaw);
+      return;
+    }
+  }
+}
+
+void aggiornaBatteriaAusiliaria() {
+  if (SIMULA_BATTERIA) {
+    tensioneBatteriaV = 3.92f; percentualeBatteria = 72;
+    allarmeBatteriaBassa = allarmeBatteriaCrit = cutoffBatteriaAttivo = anomaliaTensioneBat = false;
+    return;
+  }
+  int mediaRaw = leggiMediaAnalogica(PIN_BATTERIA);
+  tensioneBatteriaV = ((mediaRaw / 4095.0f) * 3.3f) * PARTITORE_BATTERIA;
+  anomaliaTensioneBat = (tensioneBatteriaV < 0.20f || tensioneBatteriaV > 6.50f);
+  percentualeBatteria = constrain((int)round(((tensioneBatteriaV - BATTERIA_MIN_V) / (BATTERIA_MAX_V - BATTERIA_MIN_V)) * 100.0f), 0, 100);
+  allarmeBatteriaBassa = (!anomaliaTensioneBat && percentualeBatteria <= SOGLIA_BAT_BASSA);
+  allarmeBatteriaCrit  = (!anomaliaTensioneBat && percentualeBatteria <= SOGLIA_BAT_CRIT);
+
+  bool sottoCutoff = (!anomaliaTensioneBat && tensioneBatteriaV <= tensioneCutoffBatteriaV);
+  if (sottoCutoff && !bypassSicurezzaManuale) {
+    cutoffBatteriaAttivo = true;
+    spegniUscitePerEmergenza(false);
+    impostaLineaBatteria(false);
+    return;
+  }
+  if (!sottoCutoff && tensioneBatteriaV > (tensioneCutoffBatteriaV + 0.15f)) cutoffBatteriaAttivo = false;
+
+  if (autoBatteriaSuGuasto && !emergenzaStopAttivo && !cutoffBatteriaAttivo &&
+      (allarmeBatteriaBassa || allarmeSurriscaldamento) && !batteriaAusiliariaOn) {
+    impostaLineaBatteria(true);
+  }
+  if (allarmeBatteriaCrit && !bypassSicurezzaManuale) impostaReleUscita(PIN_LUCE, statoLuce, false);
+}
+
+unsigned long getDurataPompaSoilMs()     { return (unsigned long)(max(0.5f, durataPompaSoilMin) * 60000.0f); }
+unsigned long getIntervalloLetturaSoilMs() { return (unsigned long)(max(1.0f, intervalloLetturaSoilMin) * 60000.0f); }
+
+unsigned long getPausaSoilResiduaSec() {
+  if (!irrigazioneSoilAuto || !inPausaSoilDopoTarget) return 0UL;
+  unsigned long adesso = millis();
+  return (adesso >= finePausaSoilMs) ? 0UL : (finePausaSoilMs - adesso) / 1000UL;
+}
+
+unsigned long getPompaSoilResiduaSec() {
+  if (!irrigazioneSoilAuto || !inIrrigazioneSoilAttiva) return 0UL;
+  unsigned long adesso = millis(), finePompa = inizioPompaSoilMs + getDurataPompaSoilMs();
+  return (adesso >= finePompa) ? 0UL : (finePompa - adesso) / 1000UL;
+}
+
+unsigned long getCheckSoilResiduaSec() {
+  if (!irrigazioneSoilAuto || inIrrigazioneSoilAttiva || inPausaSoilDopoTarget || !primaLetturaSoilFatta) return 0UL;
+  unsigned long adesso = millis(), prossimoCheck = ultimoControlloSoilMs + getIntervalloLetturaSoilMs();
+  return (prossimoCheck <= adesso) ? 0UL : (prossimoCheck - adesso) / 1000UL;
+}
+
+void gestisciIrrigazioneTerreno() {
+  unsigned long adesso = millis();
+  if (!automazioniConsentite() || !irrigazioneSoilAuto || allarmeMaxC2) {
+    if (pompaAutoTerrenoAttiva || inIrrigazioneSoilAttiva) fermaPompa1();
+    inAttesaRiletturaPostPompa = false;
+    if (!irrigazioneSoilAuto) inPausaSoilDopoTarget = false;
+    return;
+  }
+
+  if (inIrrigazioneSoilAttiva) {
+    if (allarmeAcqua || (adesso - inizioPompaSoilMs) >= getDurataPompaSoilMs()) {
+      fermaPompa1();
+      inAttesaRiletturaPostPompa = true;
+    }
+    return;
+  }
+
+  if (inAttesaRiletturaPostPompa) {
+    aggiornaUmiditaTerreno();
+    ultimoControlloSoilMs = adesso;
+    primaLetturaSoilFatta = inPausaSoilDopoTarget = true;
+    inAttesaRiletturaPostPompa = false;
+    finePausaSoilMs = adesso + (unsigned long)(pausaSoilOre * 3600000.0f);
+    return;
+  }
+
+  if (inPausaSoilDopoTarget) {
+    if ((adesso - finePausaSoilMs) >= 0x80000000UL || adesso < finePausaSoilMs) return;
+    inPausaSoilDopoTarget = false;
+    aggiornaUmiditaTerreno();
+    ultimoControlloSoilMs = adesso;
+    primaLetturaSoilFatta = true;
+  } else if (!primaLetturaSoilFatta || (adesso - ultimoControlloSoilMs) >= getIntervalloLetturaSoilMs()) {
+    primaLetturaSoilFatta = true;
+    ultimoControlloSoilMs = adesso;
+    aggiornaUmiditaTerreno();
+  } else {
+    return;
+  }
+
+  if ((float)ultimoSoilPct < sogliaSoilTargetPct && !statoPompa && !allarmeAcqua) {
+    pompaAutoTerrenoAttiva = inIrrigazioneSoilAttiva = true;
+    inizioPompaSoilMs = adesso;
+    impostaReleUscita(PIN_POMPA, statoPompa, true);
+  }
+}
+
+void aggiornaClimaEVentola() {
+  if (SIMULA_SENSORI) {
+    ultimaTemp = 23.5f + (random(-10, 11) / 10.0f);
+    ultimaHum  = 62.0f + (random(-20, 21) / 10.0f);
+    anomaliaSensoreClima = false;
+  } else {
+    float t = dht.readTemperature(), h = dht.readHumidity();
+    if (isnan(t) || isnan(h) || t < -20.0f || t > 85.0f) anomaliaSensoreClima = true;
+    else { anomaliaSensoreClima = false; ultimaTemp = t; ultimaHum = h; }
+  }
+
+  allarmeSurriscaldamento = (!anomaliaSensoreClima && ultimaTemp >= sogliaSurriscaldamentoC);
+  if (allarmeSurriscaldamento && !emergenzaStopAttivo) {
+    impostaReleUscita(PIN_LUCE, statoLuce, false);
+    if (!cutoffBatteriaAttivo && !bypassSicurezzaManuale) {
+      ventolaAutoAttiva = true;
+      ventolaSpentaManualmente = false;
+      impostaReleUscita(PIN_VENTOLA, statoVentola, true);
+    }
+    return;
+  }
+
+  if (emergenzaStopAttivo || cutoffBatteriaAttivo || gestioneEmergenzaManuale) return;
+  if (notteAttivaOra) {
+    if (statoVentola) { ventolaAutoAttiva = false; impostaReleUscita(PIN_VENTOLA, statoVentola, false); }
+    return;
+  }
+
+  bool supera = (ultimaTemp > sogliaTempVentolaC) || (ultimaHum > sogliaHumVentolaPct);
+  bool sotto  = (ultimaTemp <= sogliaTempVentolaC - 1.5f) && (ultimaHum <= sogliaHumVentolaPct - 5.0f);
+  if (sotto) ventolaSpentaManualmente = false;
+
+  if (supera && !ventolaSpentaManualmente && !statoVentola && !bloccoCicloRapidoUscite) {
+    ventolaAutoAttiva = true;
+    impostaReleUscita(PIN_VENTOLA, statoVentola, true);
+  } else if (ventolaAutoAttiva && sotto) {
+    ventolaAutoAttiva = false;
+    impostaReleUscita(PIN_VENTOLA, statoVentola, false);
+  }
+}
+
+float leggiDistanzaCm(int trigPin, int echoPin, bool &guasto) {
+  digitalWrite(trigPin, LOW); delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH); delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+  long durata = pulseIn(echoPin, HIGH, 25000);
+  if (durata <= 0) { guasto = true; return -1.0f; }
+  float cm = (durata * 0.0343f) / 2.0f;
+  float portataMax = max(300.0f, max(altezzaCisternaCm, altezzaCisterna2Cm) + 20.0f);
+  guasto = (cm < 1.5f || cm > portataMax);
+  return cm;
+}
+
+void aggiornaLivelloAcqua() {
+  if (SIMULA_ULTRASUONI) { livelloAcqua2Cm = 28.0f; anomaliaUltrasuoni2 = false; }
+  else {
+    float d2 = leggiDistanzaCm(PIN_TRIG2, PIN_ECHO2, anomaliaUltrasuoni2);
+    if (d2 >= 0.0f) livelloAcqua2Cm = constrain(altezzaCisterna2Cm - d2, 0.0f, altezzaCisterna2Cm);
+  }
+  if (livelloAcqua2Cm >= sogliaMassimaC2Cm) allarmeMaxC2 = true;
+  else if (livelloAcqua2Cm <= max(0.0f, sogliaMassimaC2Cm - 1.0f)) allarmeMaxC2 = false;
+  allarmeAcqua2 = (livelloAcqua2Cm <= sogliaMinimaC2Cm);
+
+  if (allarmeAcqua2 && statoPompaTravaso && !bypassSicurezzaManuale) {
+    impostaReleUscita(PIN_POMPA_TRAVASO, statoPompaTravaso, false);
+  }
+  if (automazioniConsentite() && travasoAutomatico && !allarmeAcqua2) {
+    if (livelloAcqua2Cm >= sogliaAvvioC2Cm && !statoPompaTravaso) impostaReleUscita(PIN_POMPA_TRAVASO, statoPompaTravaso, true);
+    else if (statoPompaTravaso && livelloAcqua2Cm <= sogliaMinimaC2Cm) impostaReleUscita(PIN_POMPA_TRAVASO, statoPompaTravaso, false);
+  }
+
+  if (SIMULA_ULTRASUONI) { livelloAcquaCm = 8.5f; anomaliaUltrasuoni1 = false; }
+  else {
+    float d1 = leggiDistanzaCm(PIN_TRIG, PIN_ECHO, anomaliaUltrasuoni1);
+    if (d1 >= 0.0f) livelloAcquaCm = constrain(altezzaCisternaCm - d1, 0.0f, altezzaCisternaCm);
+  }
+  if (livelloAcquaCm <= sogliaMinimaCm) allarmeAcqua = true;
+  else if (livelloAcquaCm >= sogliaMinimaCm + 1.0f) allarmeAcqua = false;
+  allarmeMaxC1 = (livelloAcquaCm >= sogliaMassimaC1Cm);
+  if (livelloAcquaCm < sogliaAltaCm - 1.0f) pompaSpentaManualmente = false;
+
+  if ((allarmeAcqua || allarmeMaxC2) && !bypassSicurezzaManuale) {
+    if (statoPompa) fermaPompa1();
+    if (allarmeAcqua && statoPompa2) impostaReleUscita(PIN_POMPA2, statoPompa2, false);
+  }
+
+  if (automazioniConsentite() && !allarmeMaxC2 && !allarmeAcqua &&
+      !pompaSpentaManualmente && livelloAcquaCm >= sogliaAltaCm && !statoPompa) {
+    impostaReleUscita(PIN_POMPA, statoPompa, true);
+  }
+
+  gestisciIrrigazioneTerreno();
+}
+String esc(const char* s) {
+  String o;
+  for (size_t i = 0; s[i]; i++) {
+    if (s[i] == '"' || s[i] == '\\') o += '\\';
+    if (s[i] >= 32) o += s[i];
+  }
+  return o;
+}
+
+String creaJsonStato() {
+  String ipStr = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : (apAttivo ? WiFi.softAPIP().toString() : "Disconnesso");
+  String j = "{";
+  j += "\"dataOra\":\"" + esc(getDataOraFormattata().c_str()) + "\",";
+  j += "\"wifiSsid\":\"" + esc(wifiSsid) + "\",\"wifiIp\":\"" + esc(ipStr.c_str()) + "\",";
+  j += "\"apAttivo\":" + String(apAttivo ? "true" : "false") + ",";
+  j += "\"batPct\":" + String(percentualeBatteria) + ",\"batVolt\":" + String(tensioneBatteriaV, 2) + ",";
+  j += "\"tensioneCutoff\":" + String(tensioneCutoffBatteriaV, 2) + ",";
+  j += "\"cutoffBatteria\":" + String(cutoffBatteriaAttivo ? "true" : "false") + ",";
+  j += "\"batAusiliaria\":" + String(batteriaAusiliariaOn ? "true" : "false") + ",";
+  j += "\"allarmeBatBassa\":" + String(allarmeBatteriaBassa ? "true" : "false") + ",";
+  j += "\"autoBatGuasto\":" + String(autoBatteriaSuGuasto ? "true" : "false") + ",";
+  j += "\"anomaliaBat\":" + String(anomaliaTensioneBat ? "true" : "false") + ",";
+  j += "\"anomaliaClima\":" + String(anomaliaSensoreClima ? "true" : "false") + ",";
+  j += "\"anomaliaUs1\":" + String(anomaliaUltrasuoni1 ? "true" : "false") + ",";
+  j += "\"anomaliaUs2\":" + String(anomaliaUltrasuoni2 ? "true" : "false") + ",";
+  j += "\"bloccoCiclo\":" + String(bloccoCicloRapidoUscite ? "true" : "false") + ",";
+  j += "\"surriscaldamento\":" + String(allarmeSurriscaldamento ? "true" : "false") + ",";
+  j += "\"sogliaSurriscaldamento\":" + String(sogliaSurriscaldamentoC, 1) + ",";
+  j += "\"emergManuale\":" + String(gestioneEmergenzaManuale ? "true" : "false") + ",";
+  j += "\"emergStop\":" + String(emergenzaStopAttivo ? "true" : "false") + ",";
+  j += "\"emergBypass\":" + String(bypassSicurezzaManuale ? "true" : "false") + ",";
+  j += "\"notteAuto\":" + String(sospensioneNotteAttiva ? "true" : "false") + ",";
+  j += "\"notteAttiva\":" + String(notteAttivaOra ? "true" : "false") + ",";
+  j += "\"notteInizio\":" + String(oraInizioNotte) + ",\"notteFine\":" + String(oraFineNotte) + ",";
+  j += "\"temp\":" + String(ultimaTemp, 1) + ",\"hum\":" + String(ultimaHum, 0) + ",\"soil\":" + String(ultimoSoilPct) + ",";
+  j += "\"soilAuto\":" + String(irrigazioneSoilAuto ? "true" : "false") + ",\"soilTarget\":" + String(sogliaSoilTargetPct, 0) + ",";
+  j += "\"soilPausaOre\":" + String(pausaSoilOre, 1) + ",\"soilInPausa\":" + String(inPausaSoilDopoTarget ? "true" : "false") + ",";
+  j += "\"soilPausaResiduaSec\":" + String(getPausaSoilResiduaSec()) + ",";
+  j += "\"soilIntervalloMin\":" + String(intervalloLetturaSoilMin, 1) + ",\"soilDurataMin\":" + String(durataPompaSoilMin, 1) + ",";
+  j += "\"soilInIrrigazione\":" + String(inIrrigazioneSoilAttiva ? "true" : "false") + ",";
+  j += "\"soilPompaResiduaSec\":" + String(getPompaSoilResiduaSec()) + ",";
+  j += "\"soilCheckResiduaSec\":" + String(getCheckSoilResiduaSec()) + ",";
+  j += "\"sogliaTemp\":" + String(sogliaTempVentolaC, 1) + ",\"sogliaHum\":" + String(sogliaHumVentolaPct, 0) + ",";
+  j += "\"acqua\":" + String(livelloAcquaCm, 1) + ",\"acqua2\":" + String(livelloAcqua2Cm, 1) + ",";
+  j += "\"c1Alt\":" + String(altezzaCisternaCm, 1) + ",\"c1Min\":" + String(sogliaMinimaCm, 1) + ",";
+  j += "\"c1Alta\":" + String(sogliaAltaCm, 1) + ",\"c1Max\":" + String(sogliaMassimaC1Cm, 1) + ",";
+  j += "\"c2Alt\":" + String(altezzaCisterna2Cm, 1) + ",\"c2Min\":" + String(sogliaMinimaC2Cm, 1) + ",";
+  j += "\"c2Avvio\":" + String(sogliaAvvioC2Cm, 1) + ",\"c2Max\":" + String(sogliaMassimaC2Cm, 1) + ",";
+  j += "\"allarmeAcqua\":" + String(allarmeAcqua ? "true" : "false") + ",\"allarmeAcqua2\":" + String(allarmeAcqua2 ? "true" : "false") + ",";
+  j += "\"allarmeMaxC1\":" + String(allarmeMaxC1 ? "true" : "false") + ",\"allarmeMaxC2\":" + String(allarmeMaxC2 ? "true" : "false") + ",";
+  j += "\"pompa\":" + String(statoPompa ? "true" : "false") + ",\"pompa2\":" + String(statoPompa2 ? "true" : "false") + ",";
+  j += "\"travaso\":" + String(statoPompaTravaso ? "true" : "false") + ",\"autoTravaso\":" + String(travasoAutomatico ? "true" : "false") + ",";
+  j += "\"luce\":" + String(statoLuce ? "true" : "false") + ",\"ventola\":" + String(statoVentola ? "true" : "false") + ",";
+
+  j += "\"sensoriExtra\":[";
+  bool first = true;
+  for (int i = 0; i < MAX_SENSORI_EXTRA; i++) {
+    if (!sensoriExtra[i].attivo) continue;
+    if (!first) j += ",";
+    String v = leggiValoreSensoreExtraFormattato(sensoriExtra[i]);
+    j += "{\"idx\":" + String(i) + ",\"nome\":\"" + esc(sensoriExtra[i].nome) + "\",\"pin\":" + String(sensoriExtra[i].pin) +
+         ",\"tipo\":\"" + esc(sensoriExtra[i].tipo) + "\",\"minRaw\":" + String(sensoriExtra[i].minRaw) +
+         ",\"maxRaw\":" + String(sensoriExtra[i].maxRaw) + ",\"guasto\":" + String(sensoriExtra[i].guastoLettura ? "true" : "false") +
+         ",\"valore\":\"" + esc(v.c_str()) + "\"}";
+    first = false;
+  }
+  j += "],\"bottoniExtra\":[";
+  first = true;
+  for (int i = 0; i < MAX_BOTTONI_EXTRA; i++) {
+    if (!bottoniExtra[i].attivo) continue;
+    if (!first) j += ",";
+    j += "{\"idx\":" + String(i) + ",\"nome\":\"" + esc(bottoniExtra[i].nome) + "\",\"pin\":" + String(bottoniExtra[i].pin) +
+         ",\"guasto\":" + String(bottoniExtra[i].guastoPin ? "true" : "false") + ",\"stato\":" + String(bottoniExtra[i].stato ? "true" : "false") + "}";
+    first = false;
+  }
+  return j + "]}";
+}
+
+void sendJson() {
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  server.send(200, "application/json", creaJsonStato());
+}
+
+void handleWifiCfg() {
+  if (server.hasArg("ssid")) {
+    String s = server.arg("ssid"); s.trim();
+    String p = server.hasArg("pass") ? server.arg("pass") : "";
+    if (!s.isEmpty()) { salvaWifiNvs(s, p); riconnessioneWifiRichiesta = true; }
+  }
+  sendJson();
+}
+
+void handleCisterneCfg() {
+  bool aggiornato = false;
+  if (server.hasArg("reset") && server.arg("reset") == "1") {
+    altezzaCisternaCm = DEFAULT_C1_ALT; sogliaMinimaCm = DEFAULT_C1_MIN; sogliaAltaCm = DEFAULT_C1_ALTA; sogliaMassimaC1Cm = DEFAULT_C1_MAX;
+    altezzaCisterna2Cm = DEFAULT_C2_ALT; sogliaMinimaC2Cm = DEFAULT_C2_MIN; sogliaAvvioC2Cm = DEFAULT_C2_AVVIO; sogliaMassimaC2Cm = DEFAULT_C2_MAX;
+    aggiornato = true;
+  } else {
+    float c1Alt = server.hasArg("c1Alt") ? server.arg("c1Alt").toFloat() : altezzaCisternaCm;
+    float c1Min = server.hasArg("c1Min") ? server.arg("c1Min").toFloat() : sogliaMinimaCm;
+    float c1Alta = server.hasArg("c1Alta") ? server.arg("c1Alta").toFloat() : sogliaAltaCm;
+    float c1Max = server.hasArg("c1Max") ? server.arg("c1Max").toFloat() : sogliaMassimaC1Cm;
+    float c2Alt = server.hasArg("c2Alt") ? server.arg("c2Alt").toFloat() : altezzaCisterna2Cm;
+    float c2Min = server.hasArg("c2Min") ? server.arg("c2Min").toFloat() : sogliaMinimaC2Cm;
+    float c2Avvio = server.hasArg("c2Avvio") ? server.arg("c2Avvio").toFloat() : sogliaAvvioC2Cm;
+    float c2Max = server.hasArg("c2Max") ? server.arg("c2Max").toFloat() : sogliaMassimaC2Cm;
+
+    bool c1Valida = (c1Alt >= 5.0f && c1Alt <= 400.0f && c1Min >= 0.0f && c1Min < c1Alt && c1Alta > c1Min && c1Alta <= c1Alt && c1Max > c1Min && c1Max <= c1Alt);
+    bool c2Valida = (c2Alt >= 5.0f && c2Alt <= 400.0f && c2Min >= 0.0f && c2Min < c2Alt && c2Avvio > c2Min && c2Avvio <= c2Alt && c2Max > c2Min && c2Max <= c2Alt);
+
+    if (c1Valida && c2Valida) {
+      altezzaCisternaCm = c1Alt; sogliaMinimaCm = c1Min; sogliaAltaCm = c1Alta; sogliaMassimaC1Cm = c1Max;
+      altezzaCisterna2Cm = c2Alt; sogliaMinimaC2Cm = c2Min; sogliaAvvioC2Cm = c2Avvio; sogliaMassimaC2Cm = c2Max;
+      aggiornato = true;
+    }
+  }
+  if (aggiornato) { salvaConfigNvs(); aggiornaLivelloAcqua(); }
+  sendJson();
+}
+
+void applicaEmergCmd(const String &emergCmd) {
+  if (emergCmd == "stop") {
+    emergenzaStopAttivo = !emergenzaStopAttivo;
+    if (emergenzaStopAttivo) spegniUscitePerEmergenza(false);
+  } else if (emergCmd == "batteria") {
+    impostaLineaBatteria(!batteriaAusiliariaOn);
+    salvaConfigNvs();
+  } else if (emergCmd == "auto-batteria") {
+    autoBatteriaSuGuasto = !autoBatteriaSuGuasto;
+    salvaConfigNvs();
+  } else if (emergCmd == "bypass") {
+    gestioneEmergenzaManuale = true;
+    bypassSicurezzaManuale = !bypassSicurezzaManuale;
+    salvaConfigNvs();
+  } else if (emergCmd == "ventilazione-emergenza") {
+    gestioneEmergenzaManuale = true;
+    if (!emergenzaStopAttivo && !cutoffBatteriaAttivo) {
+      bool nextV = !statoVentola;
+      ventolaSpentaManualmente = !nextV;
+      impostaReleUscita(PIN_VENTOLA, statoVentola, nextV);
+    }
+  } else if (emergCmd == "forza-travaso" && !emergenzaStopAttivo && !cutoffBatteriaAttivo) {
+    gestioneEmergenzaManuale = true;
+    impostaReleUscita(PIN_POMPA_TRAVASO, statoPompaTravaso, !statoPompaTravaso);
+  } else if (emergCmd == "svuota-c1" && !emergenzaStopAttivo && !cutoffBatteriaAttivo) {
+    gestioneEmergenzaManuale = true;
+    impostaReleUscita(PIN_POMPA2, statoPompa2, !statoPompa2);
+  } else if (emergCmd == "reset-guasti") {
+    resetTuttiGuasti();
+  }
+}
+
+void handleEmergCfg() {
+  bool salva = false;
+  if (server.hasArg("mode") && server.arg("mode") == "toggle") {
+    gestioneEmergenzaManuale = !gestioneEmergenzaManuale;
+    if (!gestioneEmergenzaManuale) bypassSicurezzaManuale = false;
+    salva = true;
+  }
+  if (server.hasArg("maxTemp")) {
+    float mt = server.arg("maxTemp").toFloat();
+    if (mt >= 25.0f && mt <= 75.0f) { sogliaSurriscaldamentoC = mt; salva = true; }
+  }
+  if (server.hasArg("cutoffV")) {
+    float cv = server.arg("cutoffV").toFloat();
+    if (cv >= 2.50f && cv <= 4.50f) { tensioneCutoffBatteriaV = cv; salva = true; }
+  }
+  if (server.hasArg("cmd")) {
+    String cmd = server.arg("cmd");
+    applicaEmergCmd(cmd);
+    if (cmd == "batteria" || cmd == "auto-batteria" || cmd == "bypass") salva = true;
+  }
+  if (salva) salvaConfigNvs();
+  aggiornaStatoNotte();
+  sendJson();
+}
+
+void handleNotteCfg() {
+  if (server.hasArg("reset") && server.arg("reset") == "1") {
+    sospensioneNotteAttiva = false; oraInizioNotte = 22; oraFineNotte = 6; notteAttivaOra = carichiSpentiPerNotte = false;
+  } else {
+    if (server.hasArg("toggle") && server.arg("toggle") == "1") sospensioneNotteAttiva = !sospensioneNotteAttiva;
+    if (server.hasArg("inizio")) { int h = server.arg("inizio").toInt(); if (h >= 0 && h <= 23) oraInizioNotte = h; }
+    if (server.hasArg("fine"))   { int h = server.arg("fine").toInt();   if (h >= 0 && h <= 23) oraFineNotte = h; }
+  }
+  salvaConfigNvs();
+  aggiornaStatoNotte();
+  sendJson();
+}
+
+void handleSoilCfg() {
+  if (server.hasArg("toggle") && server.arg("toggle") == "1") {
+    irrigazioneSoilAuto = !irrigazioneSoilAuto;
+    if (!irrigazioneSoilAuto) {
+      inPausaSoilDopoTarget = inAttesaRiletturaPostPompa = false;
+      if (pompaAutoTerrenoAttiva || inIrrigazioneSoilAttiva) fermaPompa1();
+    } else {
+      primaLetturaSoilFatta = false;
+    }
+  }
+  if (server.hasArg("intervalloMin")) {
+    float im = server.arg("intervalloMin").toFloat();
+    if (im >= 1.0f && im <= 1440.0f) { intervalloLetturaSoilMin = im; primaLetturaSoilFatta = false; }
+  }
+  if (server.hasArg("durataMin")) {
+    float dm = server.arg("durataMin").toFloat();
+    if (dm >= 0.5f && dm <= 120.0f) durataPompaSoilMin = dm;
+  }
+  if (server.hasArg("target")) {
+    float t = server.arg("target").toFloat();
+    if (t >= 5.0f && t <= 100.0f) { sogliaSoilTargetPct = t; inPausaSoilDopoTarget = false; }
+  }
+  if (server.hasArg("pausa")) {
+    float p = server.arg("pausa").toFloat();
+    if (p >= 0.5f && p <= 72.0f) { pausaSoilOre = p; inPausaSoilDopoTarget = false; }
+  }
+  salvaConfigNvs();
+  if (server.hasArg("leggiOra") && server.arg("leggiOra") == "1") {
+    aggiornaUmiditaTerreno();
+    ultimoControlloSoilMs = millis();
+    primaLetturaSoilFatta = true;
+  } else {
+    gestisciIrrigazioneTerreno();
+  }
+  sendJson();
+}
+
+void handleSoglie() {
+  if (server.hasArg("temp")) { float t = server.arg("temp").toFloat(); if (t >= 5 && t <= 60) sogliaTempVentolaC = t; }
+  if (server.hasArg("hum"))  { float h = server.arg("hum").toFloat();  if (h >= 10 && h <= 100) sogliaHumVentolaPct = h; }
+  salvaConfigNvs();
+  ventolaSpentaManualmente = false;
+  aggiornaClimaEVentola();
+  sendJson();
+}
+
+void handleAddSns() {
+  if (server.hasArg("nome") && server.hasArg("pin")) {
+    String nome = server.arg("nome"); nome.trim();
+    int pin = server.arg("pin").toInt();
+    String tipo = server.hasArg("tipo") ? server.arg("tipo") : "pct";
+    if (tipo != "pct" && tipo != "raw" && tipo != "dig") tipo = "pct";
+    if (!nome.isEmpty() && pin >= 0 && pin <= 39) {
+      for (int i = 0; i < MAX_SENSORI_EXTRA; i++) {
+        if (!sensoriExtra[i].attivo) {
+          sensoriExtra[i].attivo = true;
+          nome.substring(0, 31).toCharArray(sensoriExtra[i].nome, 32);
+          sensoriExtra[i].pin = pin;
+          tipo.substring(0, 7).toCharArray(sensoriExtra[i].tipo, 8);
+          sensoriExtra[i].minRaw = server.hasArg("min") ? constrain(server.arg("min").toInt(), 0, 4095) : 0;
+          sensoriExtra[i].maxRaw = server.hasArg("max") ? constrain(server.arg("max").toInt(), 0, 4095) : 4095;
+          sensoriExtra[i].ultimoPct = 0;
+          sensoriExtra[i].guastoLettura = false;
+          configuraPinSensoreExtra(pin, sensoriExtra[i].tipo);
+          salvaSensoriNvs();
+          break;
+        }
+      }
+    }
+  }
+  sendJson();
+}
+
+void handleEditSns() {
+  int idx = server.hasArg("idx") ? server.arg("idx").toInt() : -1;
+  if (idx >= 0 && idx < MAX_SENSORI_EXTRA && sensoriExtra[idx].attivo) {
+    if (server.hasArg("nome")) { String n = server.arg("nome"); n.trim(); if (!n.isEmpty()) n.substring(0, 31).toCharArray(sensoriExtra[idx].nome, 32); }
+    if (server.hasArg("pin"))  { int p = server.arg("pin").toInt(); if (p >= 0 && p <= 39) sensoriExtra[idx].pin = p; }
+    if (server.hasArg("tipo")) { String t = server.arg("tipo"); if (t == "pct" || t == "raw" || t == "dig") t.substring(0, 7).toCharArray(sensoriExtra[idx].tipo, 8); }
+    if (server.hasArg("min"))  sensoriExtra[idx].minRaw = constrain(server.arg("min").toInt(), 0, 4095);
+    if (server.hasArg("max"))  sensoriExtra[idx].maxRaw = constrain(server.arg("max").toInt(), 0, 4095);
+    configuraPinSensoreExtra(sensoriExtra[idx].pin, sensoriExtra[idx].tipo);
+    salvaSensoriNvs();
+  }
+  sendJson();
+}
+
+void handleMoveSns() {
+  if (!server.hasArg("idx") || !server.hasArg("dir")) { sendJson(); return; }
+  int idx = server.arg("idx").toInt(), dir = server.arg("dir").toInt(), tgt = idx + (dir < 0 ? -1 : 1);
+  if (idx >= 0 && idx < MAX_SENSORI_EXTRA && tgt >= 0 && tgt < MAX_SENSORI_EXTRA && sensoriExtra[idx].attivo && sensoriExtra[tgt].attivo) {
+    SensoreExtra tmp = sensoriExtra[idx]; sensoriExtra[idx] = sensoriExtra[tgt]; sensoriExtra[tgt] = tmp;
+    salvaSensoriNvs();
+  }
+  sendJson();
+}
+
+void handleDelSns() {
+  int idx = server.hasArg("idx") ? server.arg("idx").toInt() : -1;
+  if (idx >= 0 && idx < MAX_SENSORI_EXTRA && sensoriExtra[idx].attivo) {
+    sensoriExtra[idx].attivo = false;
+    compattaArray(sensoriExtra, MAX_SENSORI_EXTRA);
+    salvaSensoriNvs();
+  }
+  sendJson();
+}
+
+void handleAddBtn() {
+  if (server.hasArg("nome") && server.hasArg("pin")) {
+    String nome = server.arg("nome"); nome.trim();
+    int pin = server.arg("pin").toInt();
+    if (!nome.isEmpty() && isPinUscitaValido(pin)) {
+      for (int i = 0; i < MAX_BOTTONI_EXTRA; i++) {
+        if (!bottoniExtra[i].attivo) {
+          bottoniExtra[i].attivo = true;
+          nome.substring(0, 31).toCharArray(bottoniExtra[i].nome, 32);
+          bottoniExtra[i].pin = pin;
+          bottoniExtra[i].stato = bottoniExtra[i].guastoPin = false;
+          pinMode(pin, OUTPUT); digitalWrite(pin, HIGH);
+          salvaBottoniNvs();
+          break;
+        }
+      }
+    }
+  }
+  sendJson();
+}
+
+void handleEditBtn() {
+  int idx = server.hasArg("idx") ? server.arg("idx").toInt() : -1;
+  if (idx >= 0 && idx < MAX_BOTTONI_EXTRA && bottoniExtra[idx].attivo) {
+    if (isPinUscitaValido(bottoniExtra[idx].pin)) digitalWrite(bottoniExtra[idx].pin, HIGH);
+    if (server.hasArg("nome")) { String n = server.arg("nome"); n.trim(); if (!n.isEmpty()) n.substring(0, 31).toCharArray(bottoniExtra[idx].nome, 32); }
+    if (server.hasArg("pin"))  { int p = server.arg("pin").toInt(); if (isPinUscitaValido(p)) bottoniExtra[idx].pin = p; }
+    bottoniExtra[idx].stato = false;
+    if (isPinUscitaValido(bottoniExtra[idx].pin)) { pinMode(bottoniExtra[idx].pin, OUTPUT); digitalWrite(bottoniExtra[idx].pin, HIGH); }
+    salvaBottoniNvs();
+  }
+  sendJson();
+}
+
+void handleMoveBtn() {
+  if (!server.hasArg("idx") || !server.hasArg("dir")) { sendJson(); return; }
+  int idx = server.arg("idx").toInt(), dir = server.arg("dir").toInt(), tgt = idx + (dir < 0 ? -1 : 1);
+  if (idx >= 0 && idx < MAX_BOTTONI_EXTRA && tgt >= 0 && tgt < MAX_BOTTONI_EXTRA && bottoniExtra[idx].attivo && bottoniExtra[tgt].attivo) {
+    BottoneExtra tmp = bottoniExtra[idx]; bottoniExtra[idx] = bottoniExtra[tgt]; bottoniExtra[tgt] = tmp;
+    salvaBottoniNvs();
+  }
+  sendJson();
+}
+
+void handleDelBtn() {
+  int idx = server.hasArg("idx") ? server.arg("idx").toInt() : -1;
+  if (idx >= 0 && idx < MAX_BOTTONI_EXTRA && bottoniExtra[idx].attivo) {
+    if (isPinUscitaValido(bottoniExtra[idx].pin)) digitalWrite(bottoniExtra[idx].pin, HIGH);
+    bottoniExtra[idx].attivo = false;
+    compattaArray(bottoniExtra, MAX_BOTTONI_EXTRA);
+    salvaBottoniNvs();
+  }
+  sendJson();
+}
+
+void handleToggleExtra() {
+  int idx = server.hasArg("idx") ? server.arg("idx").toInt() : -1;
+  if (!emergenzaStopAttivo && !cutoffBatteriaAttivo && idx >= 0 && idx < MAX_BOTTONI_EXTRA && bottoniExtra[idx].attivo && !bottoniExtra[idx].guastoPin) {
+    if (!(bloccoCicloRapidoUscite && !bypassSicurezzaManuale)) {
+      impostaReleUscita(bottoniExtra[idx].pin, bottoniExtra[idx].stato, !bottoniExtra[idx].stato);
+    }
+  }
+  sendJson();
+}
+
+void applicaToggleDispositivo(const String &dev) {
+  if (emergenzaStopAttivo || cutoffBatteriaAttivo) { spegniUscitePerEmergenza(false); return; }
+  bool bypass = bypassSicurezzaManuale;
+  if (dev == "autotravaso") {
+    travasoAutomatico = !travasoAutomatico;
+    if (!travasoAutomatico && statoPompaTravaso) impostaReleUscita(PIN_POMPA_TRAVASO, statoPompaTravaso, false);
+    return;
+  }
+  if (bloccoCicloRapidoUscite && !bypass && dev != "ventola") return;
+
+  if (dev == "pompa") {
+    if (!statoPompa) {
+      if ((!allarmeMaxC2 && !allarmeAcqua) || bypass) { pompaSpentaManualmente = false; impostaReleUscita(PIN_POMPA, statoPompa, true); }
+    } else {
+      fermaPompa1();
+      if (livelloAcquaCm >= sogliaAltaCm) pompaSpentaManualmente = true;
+    }
+  } else if (dev == "pompa2") {
+    impostaReleUscita(PIN_POMPA2, statoPompa2, (!allarmeAcqua || bypass) ? !statoPompa2 : false);
+  } else if (dev == "travaso") {
+    impostaReleUscita(PIN_POMPA_TRAVASO, statoPompaTravaso, (!allarmeAcqua2 || bypass) ? !statoPompaTravaso : false);
+  } else if (dev == "luce") {
+    if (!allarmeSurriscaldamento || bypass) impostaReleUscita(PIN_LUCE, statoLuce, !statoLuce);
+  } else if (dev == "ventola") {
+    bool n = !statoVentola;
+    impostaReleUscita(PIN_VENTOLA, statoVentola, n);
+    ventolaSpentaManualmente = !n;
+    if (!n) ventolaAutoAttiva = false;
+  }
+}
+
+void handleToggle() {
+  if (server.hasArg("dev")) applicaToggleDispositivo(server.arg("dev"));
+  sendJson();
+}
+
+bool assicuraTokenFirebase() {
+  unsigned long ora = millis();
+  if (!firebaseIdToken.isEmpty() && ((ora - ultimoFirebaseTokenMs) < FIREBASE_TOKEN_MS)) return true;
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  String url = "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + String(SECRET_FIREBASE_API_KEY);
+  if (!http.begin(client, url)) return false;
+
+  http.addHeader("Content-Type", "application/json");
+  JsonDocument reqDoc;
+  reqDoc["email"] = SECRET_FIREBASE_EMAIL;
+  reqDoc["password"] = SECRET_FIREBASE_PASS;
+  reqDoc["returnSecureToken"] = true;
+  String payload;
+  serializeJson(reqDoc, payload);
+
+  int code = http.POST(payload);
+  if (code == 200) {
+    JsonDocument resDoc;
+    if (!deserializeJson(resDoc, http.getString()) && resDoc["idToken"].is<const char*>()) {
+      firebaseIdToken = String(resDoc["idToken"].as<const char*>());
+      ultimoFirebaseTokenMs = ora;
+      http.end();
+      return true;
+    }
+  }
+  http.end();
+  return false;
+}
+
+void applicaComandoRemotoEsteso(JsonObjectConst cmdObj) {
+  if (!cmdObj["action"].is<const char*>()) return;
+  String action = String(cmdObj["action"].as<const char*>());
+  if (action.isEmpty()) return;
+
+  if (action == "set-wifi") {
+    String s = cmdObj["ssid"].is<const char*>() ? String(cmdObj["ssid"].as<const char*>()) : "";
+    s.trim();
+    String p = cmdObj["pass"].is<const char*>() ? String(cmdObj["pass"].as<const char*>()) : "";
+    if (!s.isEmpty()) { salvaWifiNvs(s, p); riconnessioneWifiRichiesta = true; }
+  } else if (action == "set-clima") {
+    if (cmdObj["sogliaTemp"].is<float>() || cmdObj["sogliaTemp"].is<int>()) {
+      float t = cmdObj["sogliaTemp"].as<float>();
+      if (t >= 5.0f && t <= 60.0f) sogliaTempVentolaC = t;
+    }
+    if (cmdObj["sogliaHum"].is<float>() || cmdObj["sogliaHum"].is<int>()) {
+      float h = cmdObj["sogliaHum"].as<float>();
+      if (h >= 10.0f && h <= 100.0f) sogliaHumVentolaPct = h;
+    }
+    salvaConfigNvs(); ventolaSpentaManualmente = false; aggiornaClimaEVentola();
+  } else if (action == "set-soil") {
+    if (cmdObj["soilAuto"].is<bool>()) irrigazioneSoilAuto = cmdObj["soilAuto"].as<bool>();
+    if (cmdObj["soilIntervalloMin"].is<float>() || cmdObj["soilIntervalloMin"].is<int>()) {
+      float im = cmdObj["soilIntervalloMin"].as<float>();
+      if (im >= 1.0f && im <= 1440.0f) { intervalloLetturaSoilMin = im; primaLetturaSoilFatta = false; }
+    }
+    if (cmdObj["soilDurataMin"].is<float>() || cmdObj["soilDurataMin"].is<int>()) {
+      float dm = cmdObj["soilDurataMin"].as<float>();
+      if (dm >= 0.5f && dm <= 120.0f) durataPompaSoilMin = dm;
+    }
+    if (cmdObj["soilTarget"].is<float>() || cmdObj["soilTarget"].is<int>()) {
+      float tg = cmdObj["soilTarget"].as<float>();
+      if (tg >= 5.0f && tg <= 100.0f) { sogliaSoilTargetPct = tg; inPausaSoilDopoTarget = false; }
+    }
+    if (cmdObj["soilPausaOre"].is<float>() || cmdObj["soilPausaOre"].is<int>()) {
+      float ps = cmdObj["soilPausaOre"].as<float>();
+      if (ps >= 0.5f && ps <= 72.0f) { pausaSoilOre = ps; inPausaSoilDopoTarget = false; }
+    }
+    if (!irrigazioneSoilAuto) {
+      inPausaSoilDopoTarget = inAttesaRiletturaPostPompa = false;
+      if (pompaAutoTerrenoAttiva || inIrrigazioneSoilAttiva) fermaPompa1();
+    }
+    salvaConfigNvs(); gestisciIrrigazioneTerreno();
+  } else if (action == "set-notte") {
+    if (cmdObj["notteAuto"].is<bool>()) sospensioneNotteAttiva = cmdObj["notteAuto"].as<bool>();
+    if (cmdObj["notteInizio"].is<int>()) oraInizioNotte = constrain(cmdObj["notteInizio"].as<int>(), 0, 23);
+    if (cmdObj["notteFine"].is<int>())   oraFineNotte   = constrain(cmdObj["notteFine"].as<int>(),   0, 23);
+    salvaConfigNvs(); aggiornaStatoNotte();
+  } else if (action == "set-cisterne") {
+    float c1Alt = cmdObj["c1Alt"] | altezzaCisternaCm, c1Min = cmdObj["c1Min"] | sogliaMinimaCm, c1Alta = cmdObj["c1Alta"] | sogliaAltaCm, c1Max = cmdObj["c1Max"] | sogliaMassimaC1Cm;
+    float c2Alt = cmdObj["c2Alt"] | altezzaCisterna2Cm, c2Min = cmdObj["c2Min"] | sogliaMinimaC2Cm, c2Avvio = cmdObj["c2Avvio"] | sogliaAvvioC2Cm, c2Max = cmdObj["c2Max"] | sogliaMassimaC2Cm;
+    bool c1Ok = (c1Alt >= 5.0f && c1Alt <= 400.0f && c1Min >= 0.0f && c1Min < c1Alt && c1Alta > c1Min && c1Alta <= c1Alt && c1Max > c1Min && c1Max <= c1Alt);
+    bool c2Ok = (c2Alt >= 5.0f && c2Alt <= 400.0f && c2Min >= 0.0f && c2Min < c2Alt && c2Avvio > c2Min && c2Avvio <= c2Alt && c2Max > c2Min && c2Max <= c2Alt);
+    if (c1Ok && c2Ok) {
+      altezzaCisternaCm = c1Alt; sogliaMinimaCm = c1Min; sogliaAltaCm = c1Alta; sogliaMassimaC1Cm = c1Max;
+      altezzaCisterna2Cm = c2Alt; sogliaMinimaC2Cm = c2Min; sogliaAvvioC2Cm = c2Avvio; sogliaMassimaC2Cm = c2Max;
+      salvaConfigNvs(); aggiornaLivelloAcqua();
+    }
+  } else if (action == "set-sicurezza") {
+    if (cmdObj["sogliaSurriscaldamento"].is<float>() || cmdObj["sogliaSurriscaldamento"].is<int>()) {
+      float mt = cmdObj["sogliaSurriscaldamento"].as<float>();
+      if (mt >= 25.0f && mt <= 75.0f) sogliaSurriscaldamentoC = mt;
+    }
+    if (cmdObj["tensioneCutoff"].is<float>() || cmdObj["tensioneCutoff"].is<int>()) {
+      float cv = cmdObj["tensioneCutoff"].as<float>();
+      if (cv >= 2.50f && cv <= 4.50f) tensioneCutoffBatteriaV = cv;
+    }
+    if (cmdObj["autoBatGuasto"].is<bool>()) autoBatteriaSuGuasto = cmdObj["autoBatGuasto"].as<bool>();
+    if (cmdObj["emergBypass"].is<bool>())   bypassSicurezzaManuale = cmdObj["emergBypass"].as<bool>();
+    if (cmdObj["emergManuale"].is<bool>())  gestioneEmergenzaManuale = cmdObj["emergManuale"].as<bool>();
+    salvaConfigNvs(); aggiornaBatteriaAusiliaria(); aggiornaClimaEVentola();
+  } else if (action == "toggle-extra") {
+    int idx = cmdObj["idx"] | -1;
+    if (!emergenzaStopAttivo && !cutoffBatteriaAttivo && idx >= 0 && idx < MAX_BOTTONI_EXTRA && bottoniExtra[idx].attivo && !bottoniExtra[idx].guastoPin) {
+      if (!(bloccoCicloRapidoUscite && !bypassSicurezzaManuale)) impostaReleUscita(bottoniExtra[idx].pin, bottoniExtra[idx].stato, !bottoniExtra[idx].stato);
+    }
+  } else if (action == "add-btn") {
+    String nome = cmdObj["nome"].is<const char*>() ? String(cmdObj["nome"].as<const char*>()) : ""; nome.trim();
+    int pin = cmdObj["pin"] | -1;
+    if (!nome.isEmpty() && isPinUscitaValido(pin)) {
+      for (int i = 0; i < MAX_BOTTONI_EXTRA; i++) {
+        if (!bottoniExtra[i].attivo) {
+          bottoniExtra[i].attivo = true; nome.substring(0, 31).toCharArray(bottoniExtra[i].nome, 32);
+          bottoniExtra[i].pin = pin; bottoniExtra[i].stato = bottoniExtra[i].guastoPin = false;
+          pinMode(pin, OUTPUT); digitalWrite(pin, HIGH); salvaBottoniNvs(); break;
+        }
+      }
+    }
+  } else if (action == "edit-btn") {
+    int idx = cmdObj["idx"] | -1;
+    if (idx >= 0 && idx < MAX_BOTTONI_EXTRA && bottoniExtra[idx].attivo) {
+      if (isPinUscitaValido(bottoniExtra[idx].pin)) digitalWrite(bottoniExtra[idx].pin, HIGH);
+      if (cmdObj["nome"].is<const char*>()) { String n = String(cmdObj["nome"].as<const char*>()); n.trim(); if (!n.isEmpty()) n.substring(0, 31).toCharArray(bottoniExtra[idx].nome, 32); }
+      if (cmdObj["pin"].is<int>()) { int p = cmdObj["pin"].as<int>(); if (isPinUscitaValido(p)) bottoniExtra[idx].pin = p; }
+      bottoniExtra[idx].stato = false;
+      if (isPinUscitaValido(bottoniExtra[idx].pin)) { pinMode(bottoniExtra[idx].pin, OUTPUT); digitalWrite(bottoniExtra[idx].pin, HIGH); }
+      salvaBottoniNvs();
+    }
+  } else if (action == "move-btn") {
+    int idx = cmdObj["idx"] | -1, dir = cmdObj["dir"] | 0, tgt = idx + (dir < 0 ? -1 : 1);
+    if (idx >= 0 && idx < MAX_BOTTONI_EXTRA && tgt >= 0 && tgt < MAX_BOTTONI_EXTRA && bottoniExtra[idx].attivo && bottoniExtra[tgt].attivo) {
+      BottoneExtra tmp = bottoniExtra[idx]; bottoniExtra[idx] = bottoniExtra[tgt]; bottoniExtra[tgt] = tmp;
+      salvaBottoniNvs();
+    }
+  } else if (action == "del-btn") {
+    int idx = cmdObj["idx"] | -1;
+    if (idx >= 0 && idx < MAX_BOTTONI_EXTRA && bottoniExtra[idx].attivo) {
+      if (isPinUscitaValido(bottoniExtra[idx].pin)) digitalWrite(bottoniExtra[idx].pin, HIGH);
+      bottoniExtra[idx].attivo = false; compattaArray(bottoniExtra, MAX_BOTTONI_EXTRA); salvaBottoniNvs();
+    }
+  } else if (action == "add-sns") {
+    String nome = cmdObj["nome"].is<const char*>() ? String(cmdObj["nome"].as<const char*>()) : ""; nome.trim();
+    int pin = cmdObj["pin"] | -1;
+    String tipo = cmdObj["tipo"].is<const char*>() ? String(cmdObj["tipo"].as<const char*>()) : "pct";
+    if (tipo != "pct" && tipo != "raw" && tipo != "dig") tipo = "pct";
+    if (!nome.isEmpty() && pin >= 0 && pin <= 39) {
+      for (int i = 0; i < MAX_SENSORI_EXTRA; i++) {
+        if (!sensoriExtra[i].attivo) {
+          sensoriExtra[i].attivo = true; nome.substring(0, 31).toCharArray(sensoriExtra[i].nome, 32);
+          sensoriExtra[i].pin = pin; tipo.substring(0, 7).toCharArray(sensoriExtra[i].tipo, 8);
+          sensoriExtra[i].minRaw = constrain(cmdObj["minRaw"] | 0, 0, 4095);
+          sensoriExtra[i].maxRaw = constrain(cmdObj["maxRaw"] | 4095, 0, 4095);
+          sensoriExtra[i].ultimoPct = 0; sensoriExtra[i].guastoLettura = false;
+          configuraPinSensoreExtra(pin, sensoriExtra[i].tipo); salvaSensoriNvs(); break;
+        }
+      }
+    }
+  } else if (action == "edit-sns") {
+    int idx = cmdObj["idx"] | -1;
+    if (idx >= 0 && idx < MAX_SENSORI_EXTRA && sensoriExtra[idx].attivo) {
+      if (cmdObj["nome"].is<const char*>()) { String n = String(cmdObj["nome"].as<const char*>()); n.trim(); if (!n.isEmpty()) n.substring(0, 31).toCharArray(sensoriExtra[idx].nome, 32); }
+      if (cmdObj["pin"].is<int>()) { int p = server.hasArg("pin") ? server.arg("pin").toInt() : cmdObj["pin"].as<int>(); if (p >= 0 && p <= 39) sensoriExtra[idx].pin = p; }
+      if (cmdObj["tipo"].is<const char*>()) { String t = String(cmdObj["tipo"].as<const char*>()); if (t == "pct" || t == "raw" || t == "dig") t.substring(0, 7).toCharArray(sensoriExtra[idx].tipo, 8); }
+      if (cmdObj["minRaw"].is<int>()) sensoriExtra[idx].minRaw = constrain(cmdObj["minRaw"].as<int>(), 0, 4095);
+      if (cmdObj["maxRaw"].is<int>()) sensoriExtra[idx].maxRaw = constrain(cmdObj["maxRaw"].as<int>(), 0, 4095);
+      configuraPinSensoreExtra(sensoriExtra[idx].pin, sensoriExtra[idx].tipo);
+      salvaSensoriNvs();
+    }
+  } else if (action == "move-sns") {
+    int idx = cmdObj["idx"] | -1, dir = cmdObj["dir"] | 0, tgt = idx + (dir < 0 ? -1 : 1);
+    if (idx >= 0 && idx < MAX_SENSORI_EXTRA && tgt >= 0 && tgt < MAX_SENSORI_EXTRA && sensoriExtra[idx].attivo && sensoriExtra[tgt].attivo) {
+      SensoreExtra tmp = sensoriExtra[idx]; sensoriExtra[idx] = sensoriExtra[tgt]; sensoriExtra[tgt] = tmp;
+      salvaSensoriNvs();
+    }
+  } else if (action == "del-sns") {
+    int idx = cmdObj["idx"] | -1;
+    if (idx >= 0 && idx < MAX_SENSORI_EXTRA && sensoriExtra[idx].attivo) {
+      sensoriExtra[idx].attivo = false; compattaArray(sensoriExtra, MAX_SENSORI_EXTRA); salvaSensoriNvs();
+    }
+  }
+}
+
+void eseguiComandoRemotoFirebase(const String &rawJson) {
+  if (rawJson.isEmpty() || rawJson == "null") return;
+  JsonDocument doc;
+  if (deserializeJson(doc, rawJson)) return;
+  JsonObjectConst obj = doc.as<JsonObjectConst>();
+  if (obj.isNull()) return;
+
+  if (obj["dev"].is<const char*>()) {
+    String dev = String(obj["dev"].as<const char*>());
+    if (!dev.isEmpty()) applicaToggleDispositivo(dev);
+  }
+  if (obj["emergCmd"].is<const char*>()) {
+    String emergCmd = String(obj["emergCmd"].as<const char*>());
+    if (!emergCmd.isEmpty()) applicaEmergCmd(emergCmd);
+  }
+  applicaComandoRemotoEsteso(obj);
+}
+
+void gestisciFirebaseSync() {
+#if defined(ENABLE_FIREBASE) && ENABLE_FIREBASE
+  if (WiFi.status() != WL_CONNECTED) return;
+  unsigned long ora = millis();
+  if ((ora - ultimoFirebaseSyncMs) < FIREBASE_SYNC_MS) return;
+  ultimoFirebaseSyncMs = ora;
+  if (!assicuraTokenFirebase()) return;
+
+  String baseUrl = String(SECRET_FIREBASE_DB_URL);
+  while (baseUrl.endsWith("/")) baseUrl.remove(baseUrl.length() - 1);
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+
+  String cmdUrl = baseUrl + "/serra/comandi.json?auth=" + firebaseIdToken;
+  if (http.begin(client, cmdUrl)) {
+    int code = http.GET();
+    if (code == 200) {
+      String body = http.getString(); body.trim();
+      if (!body.isEmpty() && body != "null") {
+        eseguiComandoRemotoFirebase(body);
+        http.end();
+        HTTPClient delHttp;
+        if (delHttp.begin(client, cmdUrl)) { delHttp.sendRequest("DELETE"); delHttp.end(); }
+      } else http.end();
+    } else {
+      if (code == 401) firebaseIdToken = "";
+      http.end();
+    }
+  }
+
+  String statoUrl = baseUrl + "/serra/stato.json?auth=" + firebaseIdToken;
+  if (http.begin(client, statoUrl)) {
+    http.addHeader("Content-Type", "application/json");
+    if (http.PUT(creaJsonStato()) == 401) firebaseIdToken = "";
+    http.end();
+  }
+#endif
+}
 const char index_html[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html lang="it" data-theme="dark">
@@ -450,7 +1398,6 @@ const char index_html[] PROGMEM = R"rawliteral(
 
     .app { max-width: 1040px; margin: 0 auto; }
 
-    /* HEADER */
     .topbar {
       display: flex; justify-content: space-between; align-items: center;
       gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
@@ -495,7 +1442,6 @@ const char index_html[] PROGMEM = R"rawliteral(
     }
     .icon-btn:active { transform: scale(0.92); }
 
-    /* DESKTOP TABS & MOBILE BOTTOM NAV */
     .desktop-tabs {
       display: none; gap: 6px; padding: 6px; border-radius: 16px;
       background: var(--card); border: 1px solid var(--border);
@@ -534,7 +1480,6 @@ const char index_html[] PROGMEM = R"rawliteral(
     .m-tab .nav-badge { position: absolute; top: 3px; right: 18%; }
     .nav-badge.show { display: inline-flex; }
 
-    /* GLOBAL ALERTS BANNER */
     .alerts-wrap { display: none; flex-direction: column; gap: 8px; margin-bottom: 16px; }
     .alerts-wrap.show { display: flex; }
     .alert-item {
@@ -553,7 +1498,6 @@ const char index_html[] PROGMEM = R"rawliteral(
       cursor: pointer; white-space: nowrap; font-family: inherit;
     }
 
-    /* SECTIONS & TABS */
     .tab-pane { display: none; animation: fadeIn .2s ease; }
     .tab-pane.active { display: block; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
@@ -566,7 +1510,6 @@ const char index_html[] PROGMEM = R"rawliteral(
     .sec-title { font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 0; }
     .sec-link { background: none; border: none; color: var(--cyan); font-size: 0.8rem; font-weight: 600; cursor: pointer; padding: 0; }
 
-    /* BENTO SENSOR CARDS */
     .bento-4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     @media (min-width: 820px) { .bento-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
@@ -594,7 +1537,6 @@ const char index_html[] PROGMEM = R"rawliteral(
     .prog-fill { height: 100%; border-radius: 999px; transition: width .4s ease, background .3s; }
     .b-sub { font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-    /* WEATHER CARD */
     .weather-card {
       background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg);
       padding: 16px; box-shadow: var(--shadow); backdrop-filter: blur(18px);
@@ -623,7 +1565,6 @@ const char index_html[] PROGMEM = R"rawliteral(
     .w-day-temp { font-size: 0.8rem; font-weight: 700; }
     .w-day-rain { font-size: 0.68rem; color: var(--cyan); font-weight: 600; }
 
-    /* GRAPHICAL TANKS (CISTERNE) */
     .tanks-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
     @media (min-width: 680px) { .tanks-grid { grid-template-columns: repeat(2, 1fr); } }
     .tank-card {
@@ -658,7 +1599,6 @@ const char index_html[] PROGMEM = R"rawliteral(
       padding: 8px 10px; border-radius: 10px; font-variant-numeric: tabular-nums;
     }
 
-    /* ACTUATOR SWITCH CARDS */
     .ctrl-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
     @media (min-width: 640px) { .ctrl-grid { grid-template-columns: repeat(2, 1fr); } }
     @media (min-width: 960px) { .ctrl-grid { grid-template-columns: repeat(3, 1fr); } }
@@ -700,7 +1640,6 @@ const char index_html[] PROGMEM = R"rawliteral(
     @keyframes spin { to { transform: rotate(360deg); } }
     .spin-on { animation: spin 1.8s linear infinite; }
 
-    /* PANELS & FORMS (AUTOMAZIONI / SICUREZZA / SISTEMA) */
     .panels-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
     @media (min-width: 800px) { .panels-grid.two-col { grid-template-columns: repeat(2, 1fr); align-items: start; } }
 
@@ -750,7 +1689,6 @@ const char index_html[] PROGMEM = R"rawliteral(
     }
     .sub-box-title { font-size: 0.84rem; font-weight: 700; margin: 0 0 10px; color: var(--cyan); }
 
-    /* SECURITY & DIAGNOSTICS */
     .estop-banner {
       background: linear-gradient(135deg, rgba(239,68,68,.20), rgba(185,28,28,.12));
       border: 1.5px solid rgba(239,68,68,.5); border-radius: var(--radius-lg);
@@ -786,7 +1724,6 @@ const char index_html[] PROGMEM = R"rawliteral(
     .act-tile.active { background: var(--amber-soft); border-color: var(--amber); color: var(--amber); }
     .act-tile.blue-on { background: var(--cyan-soft); border-color: var(--cyan); color: var(--cyan); }
 
-    /* EXTRA ITEMS LIST IN SYSTEM */
     .item-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
     .list-row {
       background: var(--input-bg); border: 1px solid var(--border); border-radius: 12px;
@@ -801,7 +1738,6 @@ const char index_html[] PROGMEM = R"rawliteral(
     }
     .m-btn.del { color: var(--red); border-color: rgba(239,68,68,.3); }
 
-    /* MODAL & TOAST */
     .modal-backdrop {
       display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65);
       backdrop-filter: blur(6px); z-index: 120; align-items: center; justify-content: center; padding: 16px;
@@ -828,7 +1764,6 @@ const char index_html[] PROGMEM = R"rawliteral(
   <div id="toast" class="toast"></div>
 
   <div class="app">
-    <!-- TOP HEADER -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-logo">
@@ -853,7 +1788,6 @@ const char index_html[] PROGMEM = R"rawliteral(
       </div>
     </header>
 
-    <!-- DESKTOP NAVIGATION -->
     <nav class="desktop-tabs">
       <button class="d-tab active" data-tab="home" onclick="switchTab('home')">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
@@ -874,10 +1808,8 @@ const char index_html[] PROGMEM = R"rawliteral(
       </button>
     </nav>
 
-    <!-- UNIFIED ACTIVE ALERTS -->
     <div id="alerts-wrap" class="alerts-wrap"></div>
 
-    <!-- BLOCCO SOLA VISUALIZZAZIONE FINO A SECONDA PASSWORD DISPOSITIVO -->
     <div id="device-lock-banner" class="alert-item warn" style="display:flex;margin-bottom:16px;">
       <div class="alert-left">
         <span>&#128274;</span>
@@ -889,7 +1821,6 @@ const char index_html[] PROGMEM = R"rawliteral(
       </div>
     </div>
 
-    <!-- METEO IN CIMA ALLA PAGINA (MANUALE / AUTOMATICO) -->
     <div class="weather-card" style="margin-bottom:16px;">
       <div class="weather-top">
         <div class="weather-now">
@@ -942,11 +1873,8 @@ const char index_html[] PROGMEM = R"rawliteral(
       </div>
     </div>
 
-    <!-- ==================== TAB 1: HOME (DASHBOARD & CONTROLLI) ==================== -->
     <section id="tab-home" class="tab-pane active">
-      <div class="sec-head">
-        <h2 class="sec-title">Clima, Suolo &amp; Energia</h2>
-      </div>
+      <div class="sec-head"><h2 class="sec-title">Clima, Suolo &amp; Energia</h2></div>
       <div class="bento-4">
         <div class="b-card" id="card-temp">
           <div class="b-top">
@@ -997,7 +1925,6 @@ const char index_html[] PROGMEM = R"rawliteral(
         </div>
       </div>
 
-      <!-- SENSORI EXTRA PERSONALIZZATI (visibile solo se presenti) -->
       <div id="home-extra-sns-wrap" style="display:none;">
         <div class="sec-head">
           <h2 class="sec-title">Sensori Aggiuntivi</h2>
@@ -1006,7 +1933,6 @@ const char index_html[] PROGMEM = R"rawliteral(
         <div id="home-extra-sns" class="bento-4"></div>
       </div>
 
-      <!-- CISTERNE GRAFICHE -->
       <div class="sec-head">
         <h2 class="sec-title">Livello Cisterne</h2>
         <button class="sec-link" onclick="switchTab('auto')">Configura soglie &rarr;</button>
@@ -1057,7 +1983,6 @@ const char index_html[] PROGMEM = R"rawliteral(
         </div>
       </div>
 
-      <!-- CONTROLLI RAPIDI ATTUATORI -->
       <div class="sec-head">
         <h2 class="sec-title">Controlli Attuatori</h2>
         <button class="sec-link" onclick="switchTab('sys')">+ Aggiungi rele</button>
@@ -1133,10 +2058,8 @@ const char index_html[] PROGMEM = R"rawliteral(
       <div id="home-extra-btns" class="ctrl-grid" style="margin-top:10px;"></div>
     </section>
 
-    <!-- ==================== TAB 2: AUTOMAZIONI & SOGLIE ==================== -->
     <section id="tab-auto" class="tab-pane">
       <div class="panels-grid two-col">
-        <!-- IRRIGAZIONE TERRENO -->
         <div class="panel">
           <div class="panel-head">
             <h3 class="panel-title">Irrigazione Auto Terreno</h3>
@@ -1172,7 +2095,6 @@ const char index_html[] PROGMEM = R"rawliteral(
           </div>
         </div>
 
-        <!-- VENTOLA AUTOMATICA -->
         <div class="panel">
           <div class="panel-head">
             <h3 class="panel-title">Clima &amp; Ventola Automatica</h3>
@@ -1192,7 +2114,6 @@ const char index_html[] PROGMEM = R"rawliteral(
           <button class="btn-primary" onclick="salvaSoglie()">Salva Soglie Clima</button>
         </div>
 
-        <!-- SOSPENSIONE NOTTURNA -->
         <div class="panel">
           <div class="panel-head">
             <h3 class="panel-title">Sospensione Notturna (NTP)</h3>
@@ -1218,7 +2139,6 @@ const char index_html[] PROGMEM = R"rawliteral(
           </div>
         </div>
 
-        <!-- PARAMETRI CISTERNE -->
         <div class="panel">
           <div class="panel-head">
             <h3 class="panel-title">Geometria Cisterne &amp; Soglie (cm)</h3>
@@ -1250,8 +2170,6 @@ const char index_html[] PROGMEM = R"rawliteral(
         </div>
       </div>
     </section>
-
-    <!-- ==================== TAB 3: SICUREZZA, GUASTI & EMERGENZE ==================== -->
     <section id="tab-sec" class="tab-pane">
       <div class="estop-banner">
         <div>
@@ -1262,7 +2180,6 @@ const char index_html[] PROGMEM = R"rawliteral(
       </div>
 
       <div class="panels-grid two-col">
-        <!-- DIAGNOSTICA SENSORI & BLOCCHI -->
         <div class="panel">
           <div class="panel-head">
             <h3 class="panel-title">Diagnostica Hardware Live</h3>
@@ -1295,7 +2212,6 @@ const char index_html[] PROGMEM = R"rawliteral(
           </div>
         </div>
 
-        <!-- MANOVRE DI EMERGENZA & BATTERIA -->
         <div class="panel">
           <div class="panel-head">
             <h3 class="panel-title">Gestione Batteria &amp; Forzature</h3>
@@ -1327,10 +2243,8 @@ const char index_html[] PROGMEM = R"rawliteral(
       </div>
     </section>
 
-    <!-- ==================== TAB 4: SISTEMA, WI-FI & MODULI EXTRA ==================== -->
     <section id="tab-sys" class="tab-pane">
       <div class="panels-grid two-col">
-        <!-- RETE WI-FI -->
         <div class="panel">
           <div class="panel-head">
             <h3 class="panel-title">Connessione Wi-Fi</h3>
@@ -1361,7 +2275,6 @@ const char index_html[] PROGMEM = R"rawliteral(
           </div>
         </div>
 
-        <!-- GESTIONE BOTTONI / RELE EXTRA -->
         <div class="panel">
           <div class="panel-head">
             <h3 class="panel-title">Attuatori / Rele Aggiuntivi</h3>
@@ -1380,7 +2293,6 @@ const char index_html[] PROGMEM = R"rawliteral(
           </div>
         </div>
 
-        <!-- GESTIONE SENSORI EXTRA -->
         <div class="panel" style="grid-column: 1 / -1;">
           <div class="panel-head">
             <h3 class="panel-title">Sensori Aggiuntivi Personalizzati</h3>
@@ -1414,7 +2326,6 @@ const char index_html[] PROGMEM = R"rawliteral(
     </section>
   </div>
 
-  <!-- MOBILE BOTTOM NAVIGATION -->
   <nav class="bottom-nav">
     <button class="m-tab active" data-tab="home" onclick="switchTab('home')">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
@@ -1435,7 +2346,6 @@ const char index_html[] PROGMEM = R"rawliteral(
     </button>
   </nav>
 
-  <!-- MODAL SECONDA PASSWORD ABILITAZIONE DISPOSITIVO -->
   <div id="unlock-modal" class="modal-backdrop" onclick="if(event.target===this)chiudiModalSblocco()">
     <div class="modal-card">
       <h3 style="margin:0 0 8px;font-size:1.05rem;">Abilitazione Dispositivo</h3>
@@ -1460,7 +2370,6 @@ const char index_html[] PROGMEM = R"rawliteral(
     </div>
   </div>
 
-  <!-- MODAL MODIFICA SENSORE / ATTUATORE EXTRA -->
   <div id="edit-modal" class="modal-backdrop" onclick="if(event.target===this)chiudiModal()">
     <div class="modal-card">
       <h3 id="modal-title" style="margin:0 0 14px;font-size:1.05rem;">Modifica</h3>
@@ -1471,7 +2380,6 @@ const char index_html[] PROGMEM = R"rawliteral(
       </div>
     </div>
   </div>
-
   <script>
     const SERRA_API_BASE = (window.location.protocol === 'file:' || !window.location.host)
       ? '__SERRA_BASE_URL__'
@@ -1485,7 +2393,6 @@ const char index_html[] PROGMEM = R"rawliteral(
     let toastTimer = null;
     const dirtyFields = new Set();
 
-    // ================= SECONDA PASSWORD PER DISPOSITIVO (SOLA LETTURA DI DEFAULT) =================
     const DEVICE_UNLOCK_KEY = 'serra_device_unlocked_v1';
     const DEVICE_PASS_HASH_KEY = 'serra_device_pass_hash_v1';
     let dispositivoAbilitato = false;
@@ -1513,19 +2420,11 @@ const char index_html[] PROGMEM = R"rawliteral(
     }
 
     function haSecondaPasswordImpostata() {
-      try {
-        return !!localStorage.getItem(DEVICE_PASS_HASH_KEY);
-      } catch (e) {
-        return false;
-      }
+      try { return !!localStorage.getItem(DEVICE_PASS_HASH_KEY); } catch (e) { return false; }
     }
 
     function caricaStatoSbloccoDispositivo() {
-      try {
-        dispositivoAbilitato = haSecondaPasswordImpostata() && (localStorage.getItem(DEVICE_UNLOCK_KEY) === '1');
-      } catch (e) {
-        dispositivoAbilitato = false;
-      }
+      try { dispositivoAbilitato = haSecondaPasswordImpostata() && (localStorage.getItem(DEVICE_UNLOCK_KEY) === '1'); } catch (e) { dispositivoAbilitato = false; }
       applicaStatoBloccoDispositivo();
     }
 
@@ -1536,18 +2435,12 @@ const char index_html[] PROGMEM = R"rawliteral(
       const btnLock = document.getElementById('btn-lock-device');
 
       if (dispositivoAbilitato) {
-        if (banner) {
-          banner.classList.remove('warn');
-          banner.classList.add('ok');
-        }
+        if (banner) { banner.classList.remove('warn'); banner.classList.add('ok'); }
         if (txt) txt.innerText = 'Dispositivo abilitato: comandi e configurazioni attivi.';
         if (btnUnlock) btnUnlock.style.display = 'none';
         if (btnLock) btnLock.style.display = 'inline-block';
       } else {
-        if (banner) {
-          banner.classList.remove('ok');
-          banner.classList.add('warn');
-        }
+        if (banner) { banner.classList.remove('ok'); banner.classList.add('warn'); }
         if (txt) {
           txt.innerText = haSecondaPasswordImpostata()
             ? 'Sola visualizzazione: inserisci la seconda password per abilitare i comandi su questo dispositivo.'
@@ -1565,9 +2458,7 @@ const char index_html[] PROGMEM = R"rawliteral(
       ];
       document.querySelectorAll(selectors.join(',')).forEach((el) => {
         if (!dispositivoAbilitato) {
-          if (el.dataset.prevDisabled === undefined) {
-            el.dataset.prevDisabled = el.disabled ? '1' : '0';
-          }
+          if (el.dataset.prevDisabled === undefined) el.dataset.prevDisabled = el.disabled ? '1' : '0';
           el.disabled = true;
           el.classList.add('locked');
         } else if (el.dataset.prevDisabled !== undefined) {
@@ -1577,9 +2468,7 @@ const char index_html[] PROGMEM = R"rawliteral(
         }
       });
 
-      if (ultimoStato && dispositivoAbilitato) {
-        aggiornaInterfaccia(ultimoStato);
-      }
+      if (ultimoStato && dispositivoAbilitato) aggiornaInterfaccia(ultimoStato);
     }
 
     function apriModalSblocco() {
@@ -1592,9 +2481,7 @@ const char index_html[] PROGMEM = R"rawliteral(
       setTimeout(() => document.getElementById('second-pass-input').focus(), 50);
     }
 
-    function chiudiModalSblocco() {
-      document.getElementById('unlock-modal').classList.remove('open');
-    }
+    function chiudiModalSblocco() { document.getElementById('unlock-modal').classList.remove('open'); }
 
     async function confermaSecondaPassword() {
       const hasPass = haSecondaPasswordImpostata();
@@ -1603,46 +2490,26 @@ const char index_html[] PROGMEM = R"rawliteral(
       if (!hasPass) {
         const newPwd = document.getElementById('new-second-pass-input').value;
         const scelta = newPwd || inputPwd;
-        if (!scelta || scelta.length < 4) {
-          showToast('Inserisci una seconda password di almeno 4 caratteri', true);
-          return;
-        }
+        if (!scelta || scelta.length < 4) { showToast('Inserisci una seconda password di almeno 4 caratteri', true); return; }
         const h = await calcolaHashPassword(scelta);
-        try {
-          localStorage.setItem(DEVICE_PASS_HASH_KEY, h);
-          localStorage.setItem(DEVICE_UNLOCK_KEY, '1');
-        } catch (e) {}
-        dispositivoAbilitato = true;
-        chiudiModalSblocco();
-        applicaStatoBloccoDispositivo();
+        try { localStorage.setItem(DEVICE_PASS_HASH_KEY, h); localStorage.setItem(DEVICE_UNLOCK_KEY, '1'); } catch (e) {}
+        dispositivoAbilitato = true; chiudiModalSblocco(); applicaStatoBloccoDispositivo();
         showToast('Seconda password impostata e dispositivo abilitato');
         return;
       }
 
-      if (!inputPwd) {
-        showToast('Inserisci la seconda password', true);
-        return;
-      }
+      if (!inputPwd) { showToast('Inserisci la seconda password', true); return; }
       const salvatoHash = localStorage.getItem(DEVICE_PASS_HASH_KEY);
       const tentativoHash = await calcolaHashPassword(inputPwd);
-      if (tentativoHash !== salvatoHash) {
-        showToast('Seconda password errata', true);
-        return;
-      }
-      try {
-        localStorage.setItem(DEVICE_UNLOCK_KEY, '1');
-      } catch (e) {}
-      dispositivoAbilitato = true;
-      chiudiModalSblocco();
-      applicaStatoBloccoDispositivo();
+      if (tentativoHash !== salvatoHash) { showToast('Seconda password errata', true); return; }
+      try { localStorage.setItem(DEVICE_UNLOCK_KEY, '1'); } catch (e) {}
+      dispositivoAbilitato = true; chiudiModalSblocco(); applicaStatoBloccoDispositivo();
       showToast('Dispositivo abilitato ai comandi');
     }
 
     function bloccaDispositivo() {
       dispositivoAbilitato = false;
-      try {
-        localStorage.setItem(DEVICE_UNLOCK_KEY, '0');
-      } catch (e) {}
+      try { localStorage.setItem(DEVICE_UNLOCK_KEY, '0'); } catch (e) {}
       applicaStatoBloccoDispositivo();
       showToast('Dispositivo riportato in sola visualizzazione');
     }
@@ -1689,26 +2556,16 @@ const char index_html[] PROGMEM = R"rawliteral(
       const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
-      a.download = 'serra-smart.html';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      a.href = url; a.download = 'serra-smart.html';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('File serra-smart.html scaricato');
     }
 
-    // ================= METEO GIORNALIERO (DEFAULT COPERTINO 73043 + MANUALE) =================
     const WEATHER_STORAGE_KEY = 'serra_meteo_giornaliero_v5';
     const WEATHER_CFG_KEY = 'serra_meteo_cfg_v5';
     const OGGI_STR = () => new Date().toISOString().slice(0, 10);
-
-    const METEO_DEFAULT = {
-      mode: 'manual',
-      name: 'Copertino (73043)',
-      lat: 40.2725,
-      lon: 18.0574
-    };
+    const METEO_DEFAULT = { mode: 'manual', name: 'Copertino (73043)', lat: 40.2725, lon: 18.0574 };
 
     function caricaCfgMeteo() {
       try {
@@ -1716,12 +2573,7 @@ const char index_html[] PROGMEM = R"rawliteral(
         if (raw) {
           const p = JSON.parse(raw);
           if (typeof p.lat === 'number' && !isNaN(p.lat) && typeof p.lon === 'number' && !isNaN(p.lon)) {
-            return {
-              mode: 'manual',
-              name: p.name || METEO_DEFAULT.name,
-              lat: p.lat,
-              lon: p.lon
-            };
+            return { mode: 'manual', name: p.name || METEO_DEFAULT.name, lat: p.lat, lon: p.lon };
           }
         }
       } catch (e) {}
@@ -1736,10 +2588,7 @@ const char index_html[] PROGMEM = R"rawliteral(
     function aggiornaBottoneModalitaMeteo(cfg) {
       const btn = document.getElementById('btn-w-mode');
       if (!btn) return;
-      const isDefault = (
-        Number(cfg.lat).toFixed(4) === Number(METEO_DEFAULT.lat).toFixed(4) &&
-        Number(cfg.lon).toFixed(4) === Number(METEO_DEFAULT.lon).toFixed(4)
-      );
+      const isDefault = (Number(cfg.lat).toFixed(4) === Number(METEO_DEFAULT.lat).toFixed(4) && Number(cfg.lon).toFixed(4) === Number(METEO_DEFAULT.lon).toFixed(4));
       btn.className = isDefault ? 'chip ok' : 'chip warn';
       btn.innerText = isDefault ? 'Localita: Copertino (73043)' : 'Posizione: Manuale';
     }
@@ -1770,9 +2619,7 @@ const char index_html[] PROGMEM = R"rawliteral(
         document.getElementById('w-manual-lat').value = Number(r.latitude).toFixed(4);
         document.getElementById('w-manual-lon').value = Number(r.longitude).toFixed(4);
         showToast(`Trovata: ${etichetta}`);
-      } catch (e) {
-        showToast('Errore durante la ricerca citta', true);
-      }
+      } catch (e) { showToast('Errore durante la ricerca citta', true); }
     }
 
     async function salvaPosizioneMeteoManuale() {
@@ -1780,8 +2627,7 @@ const char index_html[] PROGMEM = R"rawliteral(
       const lon = parseFloat(document.getElementById('w-manual-lon').value);
       const name = document.getElementById('w-manual-name').value.trim() || 'Posizione manuale';
       if (isNaN(lat) || lat < -90 || lat > 90 || isNaN(lon) || lon < -180 || lon > 180) {
-        showToast('Inserisci latitudine e longitudine valide', true);
-        return;
+        showToast('Inserisci latitudine e longitudine valide', true); return;
       }
       salvaCfgMeteo({ mode: 'manual', name, lat, lon });
       try { localStorage.removeItem(WEATHER_STORAGE_KEY); } catch (e) {}
@@ -1798,11 +2644,8 @@ const char index_html[] PROGMEM = R"rawliteral(
 
     async function toggleModalitaMeteo() {
       const box = document.getElementById('w-manual-box');
-      if (box.style.display === 'none') {
-        apriBoxMeteoManuale();
-      } else {
-        await usaPosizioneAutomatica();
-      }
+      if (box.style.display === 'none') apriBoxMeteoManuale();
+      else await usaPosizioneAutomatica();
     }
 
     function descriviCodiceMeteo(code) {
@@ -1839,28 +2682,13 @@ const char index_html[] PROGMEM = R"rawliteral(
 
       const icoEl = document.getElementById('w-now-ico');
       if (icoEl) icoEl.innerText = infoCur.ico;
-
       const tempEl = document.getElementById('w-now-temp');
-      if (tempEl) {
-        tempEl.innerText = (tempNow !== undefined && tempNow !== null)
-          ? Number(tempNow).toFixed(1)
-          : '--';
-      }
-
-      const coordsTxt = (payload.lat !== undefined && payload.lon !== undefined)
-        ? ` (${Number(payload.lat).toFixed(2)}, ${Number(payload.lon).toFixed(2)})`
-        : '';
+      if (tempEl) tempEl.innerText = (tempNow !== undefined && tempNow !== null) ? Number(tempNow).toFixed(1) : '--';
+      const coordsTxt = (payload.lat !== undefined && payload.lon !== undefined) ? ` (${Number(payload.lat).toFixed(2)}, ${Number(payload.lon).toFixed(2)})` : '';
       const locEl = document.getElementById('w-loc-info');
-      if (locEl) {
-        locEl.innerText = `${payload.luogo || METEO_DEFAULT.name}${coordsTxt} · ${infoCur.txt}`;
-      }
+      if (locEl) locEl.innerText = `${payload.luogo || METEO_DEFAULT.name}${coordsTxt} · ${infoCur.txt}`;
 
-      const statusEl = document.getElementById('w-status-chip');
-      if (statusEl) {
-        statusEl.innerText = payload.aggiornatoIl ? `Agg. ${payload.aggiornatoIl}` : 'Giornaliero';
-      }
-
-      const times = Array.isArray(daily.time) ? daily.time : (Array.isArray(daily.ora) ? daily.ora : []);
+      const times = Array.isArray(daily.time) ? daily.time : [];
       const codes = Array.isArray(daily.weather_code) ? daily.weather_code : [];
       const tmax = Array.isArray(daily.temperature_2m_max) ? daily.temperature_2m_max : [];
       const tmin = Array.isArray(daily.temperature_2m_min) ? daily.temperature_2m_min : [];
@@ -1868,11 +2696,7 @@ const char index_html[] PROGMEM = R"rawliteral(
 
       const grid = document.getElementById('w-days-grid');
       if (!grid) return;
-
-      if (!times.length) {
-        grid.innerHTML = '<div class="w-day"><span class="w-day-desc">Nessun dato giornaliero</span></div>';
-        return;
-      }
+      if (!times.length) { grid.innerHTML = '<div class="w-day"><span class="w-day-desc">Nessun dato giornaliero</span></div>'; return; }
 
       grid.innerHTML = times.slice(0, 7).map((iso, idx) => {
         const pulitoIso = String(iso || '').replace(/\s+/g, '');
@@ -1921,18 +2745,13 @@ const char index_html[] PROGMEM = R"rawliteral(
         const payload = {
           giorno: oggi,
           aggiornatoIl: new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }),
-          lat: cfg.lat,
-          lon: cfg.lon,
-          luogo: cfg.name,
-          current: wJson.current || {},
-          daily: wJson.daily || {}
+          lat: cfg.lat, lon: cfg.lon, luogo: cfg.name,
+          current: wJson.current || {}, daily: wJson.daily || {}
         };
-
         try { localStorage.setItem(WEATHER_STORAGE_KEY, JSON.stringify(payload)); } catch (e) {}
         renderMeteo(payload);
         if (forza) showToast('Previsioni meteo aggiornate');
       } catch (e) {
-        console.error('Errore meteo:', e);
         const locEl = document.getElementById('w-loc-info');
         if (locEl) locEl.innerText = `${cfg.name} · Errore (${e.message || 'rete'})`;
         if (forza) showToast('Impossibile aggiornare il meteo', true);
@@ -1979,9 +2798,7 @@ const char index_html[] PROGMEM = R"rawliteral(
     const pad2 = (n) => String(Number(n) || 0).padStart(2, '0');
     const formattaResidua = (sec) => {
       const s = Math.max(0, Number(sec) || 0);
-      const h = Math.floor(s / 3600);
-      const m = Math.floor((s % 3600) / 60);
-      const rSec = s % 60;
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), rSec = s % 60;
       if (h > 0) return `${h}h ${m}m`;
       if (m > 0) return `${m}m ${rSec}s`;
       return `${rSec}s`;
@@ -1998,9 +2815,7 @@ const char index_html[] PROGMEM = R"rawliteral(
       const sub = document.getElementById(subId);
       btn.classList.remove('on', 'locked');
       if (bloccato) {
-        btn.classList.add('locked');
-        btn.disabled = true;
-        sub.innerText = motivoBlocco;
+        btn.classList.add('locked'); btn.disabled = true; sub.innerText = motivoBlocco;
       } else {
         btn.disabled = !dispositivoAbilitato;
         if (!dispositivoAbilitato) btn.classList.add('locked');
@@ -2086,10 +2901,7 @@ const char index_html[] PROGMEM = R"rawliteral(
       const c1Alt = Number(data.c1Alt ?? 50), c1Min = Number(data.c1Min ?? 10), c1Alta = Number(data.c1Alta ?? 45), c1Max = Number(data.c1Max ?? 48);
       const c2Alt = Number(data.c2Alt ?? 50), c2Min = Number(data.c2Min ?? 10), c2Avvio = Number(data.c2Avvio ?? 20), c2Max = Number(data.c2Max ?? 48);
 
-      const temp = Number(data.temp) || 0;
-      const hum = Number(data.hum) || 0;
-      const soil = Number(data.soil) || 0;
-      const surr = !!data.surriscaldamento;
+      const temp = Number(data.temp) || 0, hum = Number(data.hum) || 0, soil = Number(data.soil) || 0, surr = !!data.surriscaldamento;
 
       document.getElementById('val-temp').innerText = temp.toFixed(1);
       document.getElementById('bar-temp').style.width = Math.max(0, Math.min(100, (temp / 50) * 100)) + '%';
@@ -2113,8 +2925,7 @@ const char index_html[] PROGMEM = R"rawliteral(
 
       const batPct = Math.max(0, Math.min(100, Number(data.batPct) || 0));
       const batV = Number(data.batVolt || 0).toFixed(2);
-      const batOn = !!data.batAusiliaria;
-      const cutoff = !!data.cutoffBatteria;
+      const batOn = !!data.batAusiliaria, cutoff = !!data.cutoffBatteria;
       document.getElementById('val-bat').innerText = batPct;
       const barBat = document.getElementById('bar-bat');
       barBat.style.width = batPct + '%';
@@ -2122,7 +2933,6 @@ const char index_html[] PROGMEM = R"rawliteral(
       document.getElementById('sub-bat').innerText = `${batV} V · ${cutoff ? 'CUT-OFF' : (batOn ? 'IN USO' : 'Standby')}`;
       document.getElementById('card-bat').classList.toggle('danger', cutoff || !!data.allarmeBatBassa || !!data.anomaliaBat);
 
-      // Cisterna 1
       const acq1 = Number(data.acqua) || 0;
       const pct1 = c1Alt > 0 ? Math.max(0, Math.min(100, Math.round((acq1 / c1Alt) * 100))) : 0;
       document.getElementById('val-c1').innerText = acq1.toFixed(1);
@@ -2139,7 +2949,6 @@ const char index_html[] PROGMEM = R"rawliteral(
       b1.innerText = data.allarmeAcqua ? 'AL MINIMO' : (data.allarmeMaxC1 ? 'OLTRE MAX' : 'OK');
       document.getElementById('meta-c1').innerHTML = `<span>Cap: ${fmtCm(c1Alt)} cm</span><span>Min: ${fmtCm(c1Min)} cm</span><span>P1: &gt;${fmtCm(c1Alta)} cm</span><span>Max: ${fmtCm(c1Max)} cm</span>`;
 
-      // Cisterna 2
       const acq2 = Number(data.acqua2) || 0;
       const pct2 = c2Alt > 0 ? Math.max(0, Math.min(100, Math.round((acq2 / c2Alt) * 100))) : 0;
       document.getElementById('val-c2').innerText = acq2.toFixed(1);
@@ -2156,12 +2965,9 @@ const char index_html[] PROGMEM = R"rawliteral(
       b2.innerText = data.allarmeMaxC2 ? 'PIENA!' : (data.allarmeAcqua2 ? 'SOTTO MIN' : (data.travaso ? 'TRAVASO' : 'OK'));
       document.getElementById('meta-c2').innerHTML = `<span>Cap: ${fmtCm(c2Alt)} cm</span><span>Min: ${fmtCm(c2Min)} cm</span><span>Avvio: ${fmtCm(c2Avvio)} cm</span><span>Max: ${fmtCm(c2Max)} cm</span>`;
 
-      // Controlli Attuatori
-      const emergStop = !!data.emergStop;
-      const bypass = !!data.emergBypass;
+      const emergStop = !!data.emergStop, bypass = !!data.emergBypass;
       const bloccoGen = emergStop || cutoff || (!!data.bloccoCiclo && !bypass);
       const motivoGen = emergStop ? 'Arresto emergenza' : (cutoff ? 'Cut-off batteria' : 'Blocco commutazioni');
-
       const bloccoP1 = bloccoGen || ((data.allarmeMaxC2 || data.allarmeAcqua) && !bypass);
       const motivoP1 = bloccoGen ? motivoGen : (data.allarmeMaxC2 ? `Bloccata: Cisterna 2 PIENA (≥${fmtCm(c2Max)}cm)` : `Stop: C1 al minimo (≤${fmtCm(c1Min)}cm)`);
 
@@ -2174,7 +2980,6 @@ const char index_html[] PROGMEM = R"rawliteral(
       aggiornaSwitchCard('ventola', 'sub-ventola', data.ventola, emergStop || cutoff || (!!data.bloccoCiclo && !bypass && !surr), motivoGen, 'Ricircolo attivo', 'Spenta');
       document.getElementById('ico-ventola').classList.toggle('spin-on', !!data.ventola);
 
-      // Banner Allarmi Unificato & Contatore Sicurezza
       const alerts = [];
       if (data.allarmeMaxC2) alerts.push({ lv: 'crit', txt: `CISTERNA 2 PIENA (${acq2.toFixed(1)} / ${fmtCm(c2Max)} cm): Pompa 1 bloccata!`, tab: 'home', btn: '' });
       if (data.apAttivo) alerts.push({ lv: 'info', txt: 'Modalita AP Setup attiva (192.168.4.1). Configura il Wi-Fi di casa.', tab: 'sys', btn: 'Wi-Fi' });
@@ -2200,34 +3005,21 @@ const char index_html[] PROGMEM = R"rawliteral(
       `).join('');
 
       let secCount = 0;
-      if (emergStop) secCount++;
-      if (cutoff) secCount++;
-      if (surr) secCount++;
-      if (data.anomaliaClima) secCount++;
-      if (data.anomaliaUs1) secCount++;
-      if (data.anomaliaUs2) secCount++;
-      if (data.anomaliaBat) secCount++;
-      if (data.bloccoCiclo) secCount++;
-      document.querySelectorAll('.sec-badge').forEach((b) => {
-        b.innerText = secCount;
-        b.classList.toggle('show', secCount > 0);
-      });
+      if (emergStop) secCount++; if (cutoff) secCount++; if (surr) secCount++;
+      if (data.anomaliaClima) secCount++; if (data.anomaliaUs1) secCount++; if (data.anomaliaUs2) secCount++;
+      if (data.anomaliaBat) secCount++; if (data.bloccoCiclo) secCount++;
+      document.querySelectorAll('.sec-badge').forEach((b) => { b.innerText = secCount; b.classList.toggle('show', secCount > 0); });
 
       const mp = document.getElementById('mode-pill');
       mp.className = 'chip';
-      if (!dispositivoAbilitato) {
-        mp.classList.add('warn');
-        mp.innerText = 'Sola Lettura';
-      } else if (emergStop || cutoff || surr || haGuastiHw || data.allarmeMaxC2) {
+      if (!dispositivoAbilitato) { mp.classList.add('warn'); mp.innerText = 'Sola Lettura'; }
+      else if (emergStop || cutoff || surr || haGuastiHw || data.allarmeMaxC2) {
         mp.classList.add('crit');
         mp.innerText = emergStop ? 'E-STOP ATTIVO' : (cutoff ? 'Cut-Off Bat' : (surr ? 'Allarme Calore' : (data.allarmeMaxC2 ? 'Cisterna 2 Piena' : 'Anomalia HW')));
       } else if (data.apAttivo || batOn || data.notteAttiva || data.emergManuale) {
         mp.classList.add('warn');
         mp.innerText = data.apAttivo ? 'Setup Wi-Fi' : (batOn ? `Batteria ${batPct}%` : (data.notteAttiva ? 'Modo Notte' : 'Manuale'));
-      } else {
-        mp.classList.add('ok');
-        mp.innerText = 'Automatica';
-      }
+      } else { mp.classList.add('ok'); mp.innerText = 'Automatica'; }
 
       setValIfClean('soglia-temp', Number(data.sogliaTemp).toFixed(1));
       setValIfClean('soglia-hum', Number(data.sogliaHum).toFixed(0));
@@ -2239,14 +3031,8 @@ const char index_html[] PROGMEM = R"rawliteral(
       setValIfClean('notte-fine', Number(data.notteFine));
       setValIfClean('soglia-surriscaldamento', Number(data.sogliaSurriscaldamento || 40).toFixed(1));
       setValIfClean('tensione-cutoff', Number(data.tensioneCutoff || 3.25).toFixed(2));
-      setValIfClean('c1-alt', c1Alt.toFixed(1));
-      setValIfClean('c1-min', c1Min.toFixed(1));
-      setValIfClean('c1-alta', c1Alta.toFixed(1));
-      setValIfClean('c1-max', c1Max.toFixed(1));
-      setValIfClean('c2-alt', c2Alt.toFixed(1));
-      setValIfClean('c2-min', c2Min.toFixed(1));
-      setValIfClean('c2-avvio', c2Avvio.toFixed(1));
-      setValIfClean('c2-max', c2Max.toFixed(1));
+      setValIfClean('c1-alt', c1Alt.toFixed(1)); setValIfClean('c1-min', c1Min.toFixed(1)); setValIfClean('c1-alta', c1Alta.toFixed(1)); setValIfClean('c1-max', c1Max.toFixed(1));
+      setValIfClean('c2-alt', c2Alt.toFixed(1)); setValIfClean('c2-min', c2Min.toFixed(1)); setValIfClean('c2-avvio', c2Avvio.toFixed(1)); setValIfClean('c2-max', c2Max.toFixed(1));
       if (data.wifiSsid) setValIfClean('wifi-ssid', data.wifiSsid);
 
       const intMin = Number(data.soilIntervalloMin ?? 50).toFixed(0);
@@ -2289,13 +3075,10 @@ const char index_html[] PROGMEM = R"rawliteral(
 
       document.getElementById('btn-emerg-bat').classList.toggle('blue-on', batOn);
       document.getElementById('st-em-bat').innerText = batOn ? `ON (${batPct}%)` : `OFF (${batPct}%)`;
-
       document.getElementById('btn-auto-bat').classList.toggle('blue-on', !!data.autoBatGuasto);
       document.getElementById('st-auto-bat').innerText = data.autoBatGuasto ? 'ON' : 'OFF';
-
       document.getElementById('btn-emerg-bypass').classList.toggle('active', bypass);
       document.getElementById('st-em-byp').innerText = bypass ? 'ATTIVO' : 'OFF';
-
       document.getElementById('btn-emerg-calore').classList.toggle('active', surr || !!data.ventola);
       document.getElementById('st-em-vent').innerText = data.ventola ? 'ACCESA' : 'SPENTA';
 
@@ -2327,11 +3110,7 @@ const char index_html[] PROGMEM = R"rawliteral(
     }
 
     async function caricaDati() { const d = await api('/api/dati'); if (d) aggiornaInterfaccia(d); }
-    async function toggle(dev) {
-      if (richiedeSblocco()) return;
-      const d = await api('/api/toggle?dev=' + encodeURIComponent(dev));
-      if (d) aggiornaInterfaccia(d);
-    }
+    async function toggle(dev) { if (richiedeSblocco()) return; const d = await api('/api/toggle?dev=' + encodeURIComponent(dev)); if (d) aggiornaInterfaccia(d); }
     async function toggleExtra(idx) {
       if (richiedeSblocco()) return;
       if (ultimoStato && (ultimoStato.emergStop || ultimoStato.cutoffBatteria)) return;
@@ -2352,24 +3131,12 @@ const char index_html[] PROGMEM = R"rawliteral(
 
     async function salvaCisterneCfg() {
       if (richiedeSblocco()) return;
-      const c1Alt = parseFloat(document.getElementById('c1-alt').value);
-      const c1Min = parseFloat(document.getElementById('c1-min').value);
-      const c1Alta = parseFloat(document.getElementById('c1-alta').value);
-      const c1Max = parseFloat(document.getElementById('c1-max').value);
-      const c2Alt = parseFloat(document.getElementById('c2-alt').value);
-      const c2Min = parseFloat(document.getElementById('c2-min').value);
-      const c2Avvio = parseFloat(document.getElementById('c2-avvio').value);
-      const c2Max = parseFloat(document.getElementById('c2-max').value);
+      const c1Alt = parseFloat(document.getElementById('c1-alt').value), c1Min = parseFloat(document.getElementById('c1-min').value), c1Alta = parseFloat(document.getElementById('c1-alta').value), c1Max = parseFloat(document.getElementById('c1-max').value);
+      const c2Alt = parseFloat(document.getElementById('c2-alt').value), c2Min = parseFloat(document.getElementById('c2-min').value), c2Avvio = parseFloat(document.getElementById('c2-avvio').value), c2Max = parseFloat(document.getElementById('c2-max').value);
 
-      if ([c1Alt, c1Min, c1Alta, c1Max, c2Alt, c2Min, c2Avvio, c2Max].some(isNaN)) {
-        showToast('Compila tutti i valori in cm', true); return;
-      }
-      if (c1Alt < 5 || c1Alt > 400 || c1Min < 0 || c1Min >= c1Alt || c1Alta <= c1Min || c1Alta > c1Alt || c1Max <= c1Min || c1Max > c1Alt) {
-        showToast('Cisterna 1: verifica Min < Alta/Max <= Altezza', true); return;
-      }
-      if (c2Alt < 5 || c2Alt > 400 || c2Min < 0 || c2Min >= c2Alt || c2Avvio <= c2Min || c2Avvio > c2Alt || c2Max <= c2Min || c2Max > c2Alt) {
-        showToast('Cisterna 2: verifica Min < Avvio/Max <= Altezza', true); return;
-      }
+      if ([c1Alt, c1Min, c1Alta, c1Max, c2Alt, c2Min, c2Avvio, c2Max].some(isNaN)) { showToast('Compila tutti i valori in cm', true); return; }
+      if (c1Alt < 5 || c1Alt > 400 || c1Min < 0 || c1Min >= c1Alt || c1Alta <= c1Min || c1Alta > c1Alt || c1Max <= c1Min || c1Max > c1Alt) { showToast('Cisterna 1: verifica Min < Alta/Max <= Altezza', true); return; }
+      if (c2Alt < 5 || c2Alt > 400 || c2Min < 0 || c2Min >= c2Alt || c2Avvio <= c2Min || c2Avvio > c2Alt || c2Max <= c2Min || c2Max > c2Alt) { showToast('Cisterna 2: verifica Min < Avvio/Max <= Altezza', true); return; }
 
       clearDirty(['c1-alt', 'c1-min', 'c1-alta', 'c1-max', 'c2-alt', 'c2-min', 'c2-avvio', 'c2-max']);
       const qs = `c1Alt=${c1Alt}&c1Min=${c1Min}&c1Alta=${c1Alta}&c1Max=${c1Max}&c2Alt=${c2Alt}&c2Min=${c2Min}&c2Avvio=${c2Avvio}&c2Max=${c2Max}`;
@@ -2404,73 +3171,41 @@ const char index_html[] PROGMEM = R"rawliteral(
       if (richiedeSblocco()) return;
       const s = parseFloat(document.getElementById('soglia-surriscaldamento').value);
       const c = parseFloat(document.getElementById('tensione-cutoff').value);
-      if (isNaN(s) || s < 25 || s > 75 || isNaN(c) || c < 2.5 || c > 4.5) {
-        showToast('Soglie fuori intervallo consentito', true); return;
-      }
+      if (isNaN(s) || s < 25 || s > 75 || isNaN(c) || c < 2.5 || c > 4.5) { showToast('Soglie fuori intervallo consentito', true); return; }
       clearDirty(['soglia-surriscaldamento', 'tensione-cutoff']);
       const d = await api(`/api/emerg-cfg?maxTemp=${s}&cutoffV=${c}`);
       if (d) { aggiornaInterfaccia(d); showToast('Soglie di sicurezza aggiornate'); }
     }
 
-    async function toggleNotteAuto() {
-      if (richiedeSblocco()) return;
-      const d = await api('/api/notte-cfg?toggle=1');
-      if (d) { aggiornaInterfaccia(d); showToast(d.notteAuto ? 'Sospensione notturna ON' : 'Sospensione notturna OFF'); }
-    }
-
-    async function resetNotteBase() {
-      if (richiedeSblocco()) return;
-      clearDirty(['notte-inizio', 'notte-fine']);
-      const d = await api('/api/notte-cfg?reset=1');
-      if (d) { aggiornaInterfaccia(d); showToast('Operativita 24h ripristinata'); }
-    }
-
+    async function toggleNotteAuto() { if (richiedeSblocco()) return; const d = await api('/api/notte-cfg?toggle=1'); if (d) { aggiornaInterfaccia(d); showToast(d.notteAuto ? 'Sospensione notturna ON' : 'Sospensione notturna OFF'); } }
+    async function resetNotteBase() { if (richiedeSblocco()) return; clearDirty(['notte-inizio', 'notte-fine']); const d = await api('/api/notte-cfg?reset=1'); if (d) { aggiornaInterfaccia(d); showToast('Operativita 24h ripristinata'); } }
     async function salvaNotteCfg() {
       if (richiedeSblocco()) return;
-      const i = parseInt(document.getElementById('notte-inizio').value, 10);
-      const f = parseInt(document.getElementById('notte-fine').value, 10);
-      if (isNaN(i) || isNaN(f) || i < 0 || i > 23 || f < 0 || f > 23) {
-        showToast('Inserisci ore valide tra 0 e 23', true); return;
-      }
+      const i = parseInt(document.getElementById('notte-inizio').value, 10), f = parseInt(document.getElementById('notte-fine').value, 10);
+      if (isNaN(i) || isNaN(f) || i < 0 || i > 23 || f < 0 || f > 23) { showToast('Inserisci ore valide tra 0 e 23', true); return; }
       clearDirty(['notte-inizio', 'notte-fine']);
       const d = await api(`/api/notte-cfg?inizio=${i}&fine=${f}`);
       if (d) { aggiornaInterfaccia(d); showToast(`Fascia notturna: ${pad2(d.notteInizio)}:00 – ${pad2(d.notteFine)}:00`); }
     }
 
-    async function toggleSoilAuto() {
-      if (richiedeSblocco()) return;
-      const d = await api('/api/soil-cfg?toggle=1');
-      if (d) { aggiornaInterfaccia(d); showToast(d.soilAuto ? 'Irrigazione automatica ON' : 'Irrigazione automatica OFF'); }
-    }
-
+    async function toggleSoilAuto() { if (richiedeSblocco()) return; const d = await api('/api/soil-cfg?toggle=1'); if (d) { aggiornaInterfaccia(d); showToast(d.soilAuto ? 'Irrigazione automatica ON' : 'Irrigazione automatica OFF'); } }
     async function salvaSoilTarget() {
       if (richiedeSblocco()) return;
-      const intMin = parseFloat(document.getElementById('soil-intervallo-min').value);
-      const durMin = parseFloat(document.getElementById('soil-durata-min').value);
-      const t = parseFloat(document.getElementById('soil-target').value);
-      const p = parseFloat(document.getElementById('soil-pausa-ore').value);
-      if (isNaN(intMin) || intMin < 1 || intMin > 1440 || isNaN(durMin) || durMin < 0.5 || durMin > 120 ||
-          isNaN(t) || t < 5 || t > 100 || isNaN(p) || p < 0.5 || p > 72) {
+      const intMin = parseFloat(document.getElementById('soil-intervallo-min').value), durMin = parseFloat(document.getElementById('soil-durata-min').value);
+      const t = parseFloat(document.getElementById('soil-target').value), p = parseFloat(document.getElementById('soil-pausa-ore').value);
+      if (isNaN(intMin) || intMin < 1 || intMin > 1440 || isNaN(durMin) || durMin < 0.5 || durMin > 120 || isNaN(t) || t < 5 || t > 100 || isNaN(p) || p < 0.5 || p > 72) {
         showToast('Controlla intervallo, durata pompa, target e pausa', true); return;
       }
       clearDirty(['soil-intervallo-min', 'soil-durata-min', 'soil-target', 'soil-pausa-ore']);
       const d = await api(`/api/soil-cfg?intervalloMin=${intMin}&durataMin=${durMin}&target=${t}&pausa=${p}`);
       if (d) { aggiornaInterfaccia(d); showToast('Impostazioni terreno salvate'); }
     }
-
-    async function leggiSoilOra() {
-      if (richiedeSblocco()) return;
-      const d = await api('/api/soil-cfg?leggiOra=1');
-      if (d) { aggiornaInterfaccia(d); showToast(`Umidita terreno letta: ${d.soil}%`); }
-    }
+    async function leggiSoilOra() { if (richiedeSblocco()) return; const d = await api('/api/soil-cfg?leggiOra=1'); if (d) { aggiornaInterfaccia(d); showToast(`Umidita terreno letta: ${d.soil}%`); } }
 
     async function salvaSoglie() {
       if (richiedeSblocco()) return;
-      const t = parseFloat(document.getElementById('soglia-temp').value);
-      const h = parseFloat(document.getElementById('soglia-hum').value);
-      if (isNaN(t) || t < 5 || t > 60 || isNaN(h) || h < 10 || h > 100) {
-        showToast('Valori clima fuori intervallo', true); return;
-      }
+      const t = parseFloat(document.getElementById('soglia-temp').value), h = parseFloat(document.getElementById('soglia-hum').value);
+      if (isNaN(t) || t < 5 || t > 60 || isNaN(h) || h < 10 || h > 100) { showToast('Valori clima fuori intervallo', true); return; }
       clearDirty(['soglia-temp', 'soglia-hum']);
       const d = await api(`/api/soglie?temp=${t}&hum=${h}`);
       if (d) { aggiornaInterfaccia(d); showToast('Soglie clima salvate'); }
@@ -2478,38 +3213,23 @@ const char index_html[] PROGMEM = R"rawliteral(
 
     async function aggiungiSensore() {
       if (richiedeSblocco()) return;
-      const nome = document.getElementById('sns-nome').value.trim();
-      const pin = parseInt(document.getElementById('sns-pin').value, 10);
-      const tipo = document.getElementById('sns-tipo').value;
-      const minR = parseInt(document.getElementById('sns-min').value, 10) || 0;
-      const maxR = parseInt(document.getElementById('sns-max').value, 10) || 4095;
+      const nome = document.getElementById('sns-nome').value.trim(), pin = parseInt(document.getElementById('sns-pin').value, 10), tipo = document.getElementById('sns-tipo').value;
+      const minR = parseInt(document.getElementById('sns-min').value, 10) || 0, maxR = parseInt(document.getElementById('sns-max').value, 10) || 4095;
       if (!nome || isNaN(pin) || pin < 0 || pin > 39) { showToast('Inserisci nome e GPIO (0-39)', true); return; }
       const d = await api(`/api/add-sns?nome=${encodeURIComponent(nome)}&pin=${pin}&tipo=${encodeURIComponent(tipo)}&min=${minR}&max=${maxR}`);
-      if (d) {
-        aggiornaInterfaccia(d);
-        document.getElementById('sns-nome').value = '';
-        document.getElementById('sns-pin').value = '';
-        showToast(`Sensore "${nome}" aggiunto`);
-      }
+      if (d) { aggiornaInterfaccia(d); document.getElementById('sns-nome').value = ''; document.getElementById('sns-pin').value = ''; showToast(`Sensore "${nome}" aggiunto`); }
     }
 
     async function aggiungiBottone() {
       if (richiedeSblocco()) return;
-      const nome = document.getElementById('nuovo-nome').value.trim();
-      const pin = parseInt(document.getElementById('nuovo-pin').value, 10);
+      const nome = document.getElementById('nuovo-nome').value.trim(), pin = parseInt(document.getElementById('nuovo-pin').value, 10);
       if (!nome || isNaN(pin) || pin < 0 || pin > 33) { showToast('Inserisci nome e GPIO valido (0-33)', true); return; }
       const d = await api(`/api/add-btn?nome=${encodeURIComponent(nome)}&pin=${pin}`);
-      if (d) {
-        aggiornaInterfaccia(d);
-        document.getElementById('nuovo-nome').value = '';
-        document.getElementById('nuovo-pin').value = '';
-        showToast(`Attuatore "${nome}" aggiunto`);
-      }
+      if (d) { aggiornaInterfaccia(d); document.getElementById('nuovo-nome').value = ''; document.getElementById('nuovo-pin').value = ''; showToast(`Attuatore "${nome}" aggiunto`); }
     }
 
     function apriModalSensore(idx) {
-      if (richiedeSblocco()) return;
-      if (!ultimoStato) return;
+      if (richiedeSblocco() || !ultimoStato) return;
       const s = (ultimoStato.sensoriExtra || []).find((x) => x.idx === idx);
       if (!s) return;
       modalCtx = { type: 'sns', idx };
@@ -2535,8 +3255,7 @@ const char index_html[] PROGMEM = R"rawliteral(
     }
 
     function apriModalBottone(idx) {
-      if (richiedeSblocco()) return;
-      if (!ultimoStato) return;
+      if (richiedeSblocco() || !ultimoStato) return;
       const b = (ultimoStato.bottoniExtra || []).find((x) => x.idx === idx);
       if (!b) return;
       modalCtx = { type: 'btn', idx };
@@ -2548,22 +3267,15 @@ const char index_html[] PROGMEM = R"rawliteral(
       document.getElementById('edit-modal').classList.add('open');
     }
 
-    function chiudiModal() {
-      modalCtx = null;
-      document.getElementById('edit-modal').classList.remove('open');
-    }
+    function chiudiModal() { modalCtx = null; document.getElementById('edit-modal').classList.remove('open'); }
 
     async function confermaModal() {
-      if (richiedeSblocco()) return;
-      if (!modalCtx) return;
-      const nome = document.getElementById('md-nome').value.trim();
-      const pin = parseInt(document.getElementById('md-pin').value, 10);
+      if (richiedeSblocco() || !modalCtx) return;
+      const nome = document.getElementById('md-nome').value.trim(), pin = parseInt(document.getElementById('md-pin').value, 10);
       if (!nome || isNaN(pin)) { showToast('Compila nome e pin', true); return; }
 
       if (modalCtx.type === 'sns') {
-        const tipo = document.getElementById('md-tipo').value;
-        const minR = parseInt(document.getElementById('md-min').value, 10) || 0;
-        const maxR = parseInt(document.getElementById('md-max').value, 10) || 4095;
+        const tipo = document.getElementById('md-tipo').value, minR = parseInt(document.getElementById('md-min').value, 10) || 0, maxR = parseInt(document.getElementById('md-max').value, 10) || 4095;
         const d = await api(`/api/edit-sns?idx=${modalCtx.idx}&nome=${encodeURIComponent(nome)}&pin=${pin}&tipo=${encodeURIComponent(tipo)}&min=${minR}&max=${maxR}`);
         if (d) { aggiornaInterfaccia(d); showToast('Sensore aggiornato'); }
       } else {
@@ -2601,590 +3313,6 @@ const char index_html[] PROGMEM = R"rawliteral(
 </html>
 )rawliteral";
 
-// ================= LOGICA CONTROLLO, SENSORI & SICUREZZA =================
-void aggiornaBatteriaAusiliaria() {
-  if (SIMULA_BATTERIA) {
-    tensioneBatteriaV = 3.92f;
-    percentualeBatteria = 72;
-    allarmeBatteriaBassa = false;
-    allarmeBatteriaCrit = false;
-    cutoffBatteriaAttivo = false;
-    anomaliaTensioneBat = false;
-    return;
-  }
-
-  int mediaRaw = leggiMediaAnalogica(PIN_BATTERIA);
-  tensioneBatteriaV = ((mediaRaw / 4095.0f) * 3.3f) * PARTITORE_BATTERIA;
-  anomaliaTensioneBat = (tensioneBatteriaV < 0.20f || tensioneBatteriaV > 6.50f);
-
-  float pct = ((tensioneBatteriaV - BATTERIA_MIN_V) / (BATTERIA_MAX_V - BATTERIA_MIN_V)) * 100.0f;
-  percentualeBatteria = constrain((int)round(pct), 0, 100);
-  allarmeBatteriaBassa = (!anomaliaTensioneBat && percentualeBatteria <= SOGLIA_BATTERIA_BASSA);
-  allarmeBatteriaCrit  = (!anomaliaTensioneBat && percentualeBatteria <= SOGLIA_BATTERIA_CRIT);
-
-  bool sottoCutoff = (!anomaliaTensioneBat && tensioneBatteriaV <= tensioneCutoffBatteriaV);
-  if (sottoCutoff && !bypassSicurezzaManuale) {
-    cutoffBatteriaAttivo = true;
-    spegniUscitePerEmergenza(false);
-    impostaLineaBatteria(false);
-    return;
-  } else if (!sottoCutoff && tensioneBatteriaV > (tensioneCutoffBatteriaV + 0.15f)) {
-    cutoffBatteriaAttivo = false;
-  }
-
-  if (autoBatteriaSuGuasto && !emergenzaStopAttivo && !cutoffBatteriaAttivo && (allarmeBatteriaBassa || allarmeSurriscaldamento) && !batteriaAusiliariaOn) {
-    impostaLineaBatteria(true);
-  }
-  if (allarmeBatteriaCrit && !bypassSicurezzaManuale) {
-    impostaReleUscita(PIN_LUCE, statoLuce, false);
-  }
-}
-
-void sincronizzaOraNtp() {
-  configTzTime(fusoOrarioTZ, ntpServer1, ntpServer2);
-  struct tm ti;
-  if (getLocalTime(&ti, 4000)) ultimoSyncNtpMs = millis();
-}
-
-String getDataOraFormattata() {
-  struct tm ti;
-  if (!getLocalTime(&ti, 50)) return apAttivo ? "Offline / AP" : "Sync NTP...";
-  char buf[20];
-  snprintf(buf, sizeof(buf), "%02d/%02d/%04d %02d:%02d", ti.tm_mday, ti.tm_mon + 1, ti.tm_year + 1900, ti.tm_hour, ti.tm_min);
-  return String(buf);
-}
-
-bool isOraInFasciaNotturna(int ora, int inizio, int fine) {
-  if (inizio == fine) return true;
-  return (inizio < fine) ? (ora >= inizio && ora < fine) : (ora >= inizio || ora < fine);
-}
-
-void aggiornaStatoNotte() {
-  struct tm ti;
-  if (!sospensioneNotteAttiva || gestioneEmergenzaManuale || !getLocalTime(&ti, 50)) {
-    notteAttivaOra = false;
-    carichiSpentiPerNotte = false;
-    return;
-  }
-  notteAttivaOra = isOraInFasciaNotturna(ti.tm_hour, oraInizioNotte, oraFineNotte);
-  if (notteAttivaOra && !carichiSpentiPerNotte) {
-    spegniUscitePerEmergenza(allarmeSurriscaldamento && !cutoffBatteriaAttivo);
-    carichiSpentiPerNotte = true;
-  } else if (!notteAttivaOra) {
-    carichiSpentiPerNotte = false;
-  }
-}
-
-void caricaConfigNvs() {
-  prefs.begin("serra_cfg", true);
-  sogliaTempVentolaC        = prefs.getFloat("sogliaTemp", 28.0f);
-  sogliaHumVentolaPct       = prefs.getFloat("sogliaHum", 75.0f);
-  sogliaSurriscaldamentoC   = prefs.getFloat("maxTempC", 40.0f);
-  tensioneCutoffBatteriaV   = prefs.getFloat("batCutV", 3.25f);
-  irrigazioneSoilAuto       = prefs.getBool("soilAuto", false);
-  sogliaSoilTargetPct       = prefs.getFloat("soilTarget", 60.0f);
-  pausaSoilOre              = prefs.getFloat("soilPausaOre", 4.0f);
-  intervalloLetturaSoilMin  = prefs.getFloat("soilIntMin", 50.0f);
-  durataPompaSoilMin        = prefs.getFloat("soilDurMin", 2.0f);
-  sospensioneNotteAttiva    = prefs.getBool("notteAuto", false);
-  oraInizioNotte            = constrain(prefs.getInt("notteInizio", 22), 0, 23);
-  oraFineNotte              = constrain(prefs.getInt("notteFine", 6), 0, 23);
-  gestioneEmergenzaManuale  = prefs.getBool("emergMan", false);
-  bypassSicurezzaManuale    = prefs.getBool("emergByp", false);
-  batteriaAusiliariaOn      = prefs.getBool("batAusOn", false);
-  autoBatteriaSuGuasto      = prefs.getBool("autoBatG", true);
-  altezzaCisternaCm         = prefs.getFloat("c1Alt",   DEFAULT_C1_ALT_CM);
-  sogliaMinimaCm            = prefs.getFloat("c1Min",   DEFAULT_C1_MIN_CM);
-  sogliaAltaCm              = prefs.getFloat("c1Alta",  DEFAULT_C1_ALTA_CM);
-  sogliaMassimaC1Cm         = prefs.getFloat("c1Max",   DEFAULT_C1_MAX_CM);
-  altezzaCisterna2Cm        = prefs.getFloat("c2Alt",   DEFAULT_C2_ALT_CM);
-  sogliaMinimaC2Cm          = prefs.getFloat("c2Min",   DEFAULT_C2_MIN_CM);
-  sogliaAvvioC2Cm           = prefs.getFloat("c2Avvio", DEFAULT_C2_AVVIO_CM);
-  sogliaMassimaC2Cm         = prefs.getFloat("c2Max",   DEFAULT_C2_MAX_CM);
-  prefs.end();
-}
-
-void salvaConfigNvs() {
-  prefs.begin("serra_cfg", false);
-  prefs.putFloat("sogliaTemp", sogliaTempVentolaC);
-  prefs.putFloat("sogliaHum", sogliaHumVentolaPct);
-  prefs.putFloat("maxTempC", sogliaSurriscaldamentoC);
-  prefs.putFloat("batCutV", tensioneCutoffBatteriaV);
-  prefs.putBool("soilAuto", irrigazioneSoilAuto);
-  prefs.putFloat("soilTarget", sogliaSoilTargetPct);
-  prefs.putFloat("soilPausaOre", pausaSoilOre);
-  prefs.putFloat("soilIntMin", intervalloLetturaSoilMin);
-  prefs.putFloat("soilDurMin", durataPompaSoilMin);
-  prefs.putBool("notteAuto", sospensioneNotteAttiva);
-  prefs.putInt("notteInizio", oraInizioNotte);
-  prefs.putInt("notteFine", oraFineNotte);
-  prefs.putBool("emergMan", gestioneEmergenzaManuale);
-  prefs.putBool("emergByp", bypassSicurezzaManuale);
-  prefs.putBool("batAusOn", batteriaAusiliariaOn);
-  prefs.putBool("autoBatG", autoBatteriaSuGuasto);
-  prefs.putFloat("c1Alt",   altezzaCisternaCm);
-  prefs.putFloat("c1Min",   sogliaMinimaCm);
-  prefs.putFloat("c1Alta",  sogliaAltaCm);
-  prefs.putFloat("c1Max",   sogliaMassimaC1Cm);
-  prefs.putFloat("c2Alt",   altezzaCisterna2Cm);
-  prefs.putFloat("c2Min",   sogliaMinimaC2Cm);
-  prefs.putFloat("c2Avvio", sogliaAvvioC2Cm);
-  prefs.putFloat("c2Max",   sogliaMassimaC2Cm);
-  prefs.end();
-}
-
-void configuraPinSensoreExtra(int pin, const char* tipo) {
-  if (pin < 0 || pin > 39) return;
-  pinMode(pin, INPUT);
-  if (strcmp(tipo, "dig") != 0) analogSetPinAttenuation(pin, ADC_11db);
-}
-
-void salvaBottoniNvs() {
-  prefs.begin("serra_btn", false);
-  for (int i = 0; i < MAX_BOTTONI_EXTRA; i++) {
-    prefs.putBool(("att" + String(i)).c_str(), bottoniExtra[i].attivo);
-    prefs.putString(("nom" + String(i)).c_str(), bottoniExtra[i].nome);
-    prefs.putInt(("pin" + String(i)).c_str(), bottoniExtra[i].pin);
-  }
-  prefs.end();
-}
-
-void caricaBottoniPersonalizzati() {
-  prefs.begin("serra_btn", true);
-  for (int i = 0; i < MAX_BOTTONI_EXTRA; i++) {
-    bottoniExtra[i].attivo = prefs.getBool(("att" + String(i)).c_str(), false);
-    prefs.getString(("nom" + String(i)).c_str(), "").toCharArray(bottoniExtra[i].nome, sizeof(bottoniExtra[i].nome));
-    bottoniExtra[i].pin = prefs.getInt(("pin" + String(i)).c_str(), -1);
-    bottoniExtra[i].stato = false;
-    bottoniExtra[i].guastoPin = false;
-    if (bottoniExtra[i].attivo && isPinUscitaValido(bottoniExtra[i].pin)) {
-      pinMode(bottoniExtra[i].pin, OUTPUT);
-      digitalWrite(bottoniExtra[i].pin, HIGH);
-    }
-  }
-  prefs.end();
-}
-
-void salvaSensoriNvs() {
-  prefs.begin("serra_sns", false);
-  for (int i = 0; i < MAX_SENSORI_EXTRA; i++) {
-    prefs.putBool(("att" + String(i)).c_str(), sensoriExtra[i].attivo);
-    prefs.putString(("nom" + String(i)).c_str(), sensoriExtra[i].nome);
-    prefs.putInt(("pin" + String(i)).c_str(), sensoriExtra[i].pin);
-    prefs.putString(("tip" + String(i)).c_str(), sensoriExtra[i].tipo);
-    prefs.putInt(("min" + String(i)).c_str(), sensoriExtra[i].minRaw);
-    prefs.putInt(("max" + String(i)).c_str(), sensoriExtra[i].maxRaw);
-  }
-  prefs.end();
-}
-
-void caricaSensoriPersonalizzati() {
-  prefs.begin("serra_sns", true);
-  for (int i = 0; i < MAX_SENSORI_EXTRA; i++) {
-    sensoriExtra[i].attivo = prefs.getBool(("att" + String(i)).c_str(), false);
-    prefs.getString(("nom" + String(i)).c_str(), "").toCharArray(sensoriExtra[i].nome, sizeof(sensoriExtra[i].nome));
-    sensoriExtra[i].pin = prefs.getInt(("pin" + String(i)).c_str(), -1);
-    prefs.getString(("tip" + String(i)).c_str(), "pct").toCharArray(sensoriExtra[i].tipo, sizeof(sensoriExtra[i].tipo));
-    sensoriExtra[i].minRaw = prefs.getInt(("min" + String(i)).c_str(), 0);
-    sensoriExtra[i].maxRaw = prefs.getInt(("max" + String(i)).c_str(), 4095);
-    sensoriExtra[i].ultimoPct = 0;
-    sensoriExtra[i].guastoLettura = false;
-    if (sensoriExtra[i].attivo && sensoriExtra[i].pin >= 0 && sensoriExtra[i].pin <= 39) {
-      configuraPinSensoreExtra(sensoriExtra[i].pin, sensoriExtra[i].tipo);
-    }
-  }
-  prefs.end();
-}
-
-template <typename T>
-void compattaArray(T* arr, int n) {
-  int w = 0;
-  for (int r = 0; r < n; r++) {
-    if (arr[r].attivo) {
-      if (w != r) { arr[w] = arr[r]; arr[r].attivo = false; }
-      w++;
-    }
-  }
-}
-
-int calcolaPercentualeCalibrata(int rawVal, int minRaw, int maxRaw) {
-  if (maxRaw == minRaw) return 0;
-  return (int)constrain(map(rawVal, minRaw, maxRaw, 0, 100), 0L, 100L);
-}
-
-String leggiValoreSensoreExtraFormattato(SensoreExtra &sns) {
-  if (sns.pin < 0 || sns.pin > 39) { sns.guastoLettura = true; return "--"; }
-  if (strcmp(sns.tipo, "dig") == 0) {
-    sns.guastoLettura = false;
-    return digitalRead(sns.pin) == HIGH ? "ON (1)" : "OFF (0)";
-  }
-  int rawVal = leggiMediaAnalogica(sns.pin, 4);
-  sns.guastoLettura = (rawVal <= 2 || rawVal >= 4093);
-  if (strcmp(sns.tipo, "raw") == 0) return String(rawVal);
-  int pct = calcolaPercentualeCalibrata(rawVal, sns.minRaw, sns.maxRaw);
-  sns.ultimoPct = pct;
-  return String(pct) + " %";
-}
-
-void aggiornaUmiditaTerreno() {
-  if (SIMULA_SENSORI) { ultimoSoilPct = 45 + random(-2, 3); return; }
-  for (int i = 0; i < MAX_SENSORI_EXTRA; i++) {
-    if (sensoriExtra[i].attivo && strcmp(sensoriExtra[i].tipo, "pct") == 0 && sensoriExtra[i].pin >= 0 && sensoriExtra[i].pin <= 39) {
-      int rawVal = leggiMediaAnalogica(sensoriExtra[i].pin, 4);
-      sensoriExtra[i].guastoLettura = (rawVal <= 2 || rawVal >= 4093);
-      int pct = calcolaPercentualeCalibrata(rawVal, sensoriExtra[i].minRaw, sensoriExtra[i].maxRaw);
-      sensoriExtra[i].ultimoPct = pct;
-      ultimoSoilPct = pct;
-      return;
-    }
-  }
-}
-
-unsigned long getDurataPompaSoilMs() {
-  return (unsigned long)(max(0.5f, durataPompaSoilMin) * 60000.0f);
-}
-
-unsigned long getIntervalloLetturaSoilMs() {
-  return (unsigned long)(max(1.0f, intervalloLetturaSoilMin) * 60000.0f);
-}
-
-unsigned long getPausaSoilResiduaSec() {
-  if (!irrigazioneSoilAuto || !inPausaSoilDopoTarget) return 0UL;
-  unsigned long adesso = millis();
-  if (adesso >= finePausaSoilMs) return 0UL;
-  return (finePausaSoilMs - adesso) / 1000UL;
-}
-
-unsigned long getPompaSoilResiduaSec() {
-  if (!irrigazioneSoilAuto || !inIrrigazioneSoilAttiva) return 0UL;
-  unsigned long adesso = millis();
-  unsigned long finePompa = inizioPompaSoilMs + getDurataPompaSoilMs();
-  if (adesso >= finePompa) return 0UL;
-  return (finePompa - adesso) / 1000UL;
-}
-
-unsigned long getCheckSoilResiduaSec() {
-  if (!irrigazioneSoilAuto || inIrrigazioneSoilAttiva || inPausaSoilDopoTarget || !primaLetturaSoilFatta) return 0UL;
-  unsigned long adesso = millis();
-  unsigned long prossimoCheck = ultimoControlloSoilMs + getIntervalloLetturaSoilMs();
-  if (adesso >= prossimoCheck) return 0UL;
-  return (prossimoCheck - adesso) / 1000UL;
-}
-
-void gestisciIrrigazioneTerreno() {
-  unsigned long adesso = millis();
-
-  if (emergenzaStopAttivo || cutoffBatteriaAttivo || gestioneEmergenzaManuale || bloccoCicloRapidoUscite || allarmeMaxC2) {
-    if (pompaAutoTerrenoAttiva || inIrrigazioneSoilAttiva) {
-      pompaAutoTerrenoAttiva = false;
-      inIrrigazioneSoilAttiva = false;
-      impostaReleUscita(PIN_POMPA, statoPompa, false);
-    }
-    inAttesaRiletturaPostPompa = false;
-    return;
-  }
-
-  if (!irrigazioneSoilAuto || notteAttivaOra) {
-    if (pompaAutoTerrenoAttiva || inIrrigazioneSoilAttiva) {
-      pompaAutoTerrenoAttiva = false;
-      inIrrigazioneSoilAttiva = false;
-      impostaReleUscita(PIN_POMPA, statoPompa, false);
-    }
-    inAttesaRiletturaPostPompa = false;
-    if (!irrigazioneSoilAuto) inPausaSoilDopoTarget = false;
-    return;
-  }
-
-  if (inIrrigazioneSoilAttiva) {
-    if (allarmeAcqua) {
-      impostaReleUscita(PIN_POMPA, statoPompa, false);
-      pompaAutoTerrenoAttiva = false;
-      inIrrigazioneSoilAttiva = false;
-      inAttesaRiletturaPostPompa = true;
-      return;
-    }
-    if ((adesso - inizioPompaSoilMs) >= getDurataPompaSoilMs()) {
-      impostaReleUscita(PIN_POMPA, statoPompa, false);
-      pompaAutoTerrenoAttiva = false;
-      inIrrigazioneSoilAttiva = false;
-      inAttesaRiletturaPostPompa = true;
-    }
-    return;
-  }
-
-  if (inAttesaRiletturaPostPompa) {
-    aggiornaUmiditaTerreno();
-    ultimoControlloSoilMs = adesso;
-    primaLetturaSoilFatta = true;
-    inAttesaRiletturaPostPompa = false;
-    inPausaSoilDopoTarget = true;
-    finePausaSoilMs = adesso + (unsigned long)(pausaSoilOre * 3600000.0f);
-    return;
-  }
-
-  if (inPausaSoilDopoTarget) {
-    if (((adesso - finePausaSoilMs) < 0x80000000UL) && (adesso >= finePausaSoilMs)) {
-      inPausaSoilDopoTarget = false;
-      aggiornaUmiditaTerreno();
-      ultimoControlloSoilMs = adesso;
-      primaLetturaSoilFatta = true;
-    } else {
-      return;
-    }
-  } else {
-    if (!primaLetturaSoilFatta || ((adesso - ultimoControlloSoilMs) >= getIntervalloLetturaSoilMs())) {
-      primaLetturaSoilFatta = true;
-      ultimoControlloSoilMs = adesso;
-      aggiornaUmiditaTerreno();
-    } else {
-      return;
-    }
-  }
-
-  if ((float)ultimoSoilPct < sogliaSoilTargetPct && !statoPompa && !allarmeAcqua) {
-    pompaAutoTerrenoAttiva = true;
-    inIrrigazioneSoilAttiva = true;
-    inizioPompaSoilMs = adesso;
-    impostaReleUscita(PIN_POMPA, statoPompa, true);
-  }
-}
-
-void aggiornaClimaEVentola() {
-  if (SIMULA_SENSORI) {
-    ultimaTemp = 23.5f + (random(-10, 11) / 10.0f);
-    ultimaHum  = 62.0f + (random(-20, 21) / 10.0f);
-    anomaliaSensoreClima = false;
-  } else {
-    float t = dht.readTemperature();
-    float h = dht.readHumidity();
-    if (isnan(t) || isnan(h) || t < -20.0f || t > 85.0f) {
-      anomaliaSensoreClima = true;
-    } else {
-      anomaliaSensoreClima = false;
-      ultimaTemp = t;
-      ultimaHum  = h;
-    }
-  }
-
-  allarmeSurriscaldamento = (!anomaliaSensoreClima && ultimaTemp >= sogliaSurriscaldamentoC);
-  if (allarmeSurriscaldamento && !emergenzaStopAttivo) {
-    impostaReleUscita(PIN_LUCE, statoLuce, false);
-    if (!cutoffBatteriaAttivo && !bypassSicurezzaManuale) {
-      ventolaAutoAttiva = true;
-      ventolaSpentaManualmente = false;
-      impostaReleUscita(PIN_VENTOLA, statoVentola, true);
-    }
-    return;
-  }
-
-  if (emergenzaStopAttivo || cutoffBatteriaAttivo || gestioneEmergenzaManuale) return;
-  if (notteAttivaOra) {
-    if (statoVentola) { ventolaAutoAttiva = false; impostaReleUscita(PIN_VENTOLA, statoVentola, false); }
-    return;
-  }
-
-  bool supera = (ultimaTemp > sogliaTempVentolaC) || (ultimaHum > sogliaHumVentolaPct);
-  bool sotto  = (ultimaTemp <= sogliaTempVentolaC - 1.5f) && (ultimaHum <= sogliaHumVentolaPct - 5.0f);
-  if (sotto) ventolaSpentaManualmente = false;
-
-  if (supera && !ventolaSpentaManualmente && !statoVentola && !bloccoCicloRapidoUscite) {
-    ventolaAutoAttiva = true;
-    impostaReleUscita(PIN_VENTOLA, statoVentola, true);
-  } else if (ventolaAutoAttiva && sotto) {
-    ventolaAutoAttiva = false;
-    impostaReleUscita(PIN_VENTOLA, statoVentola, false);
-  }
-}
-
-float leggiDistanzaCm(int trigPin, int echoPin, bool &guasto) {
-  digitalWrite(trigPin, LOW); delayMicroseconds(2);
-  digitalWrite(trigPin, HIGH); delayMicroseconds(10);
-  digitalWrite(trigPin, LOW);
-  long durata = pulseIn(echoPin, HIGH, 30000);
-  if (durata <= 0) { guasto = true; return -1.0f; }
-  float cm = (durata * 0.0343f) / 2.0f;
-  float portataMax = max(300.0f, max(altezzaCisternaCm, altezzaCisterna2Cm) + 20.0f);
-  guasto = (cm < 1.5f || cm > portataMax);
-  return cm;
-}
-
-void gestisciSecondaCisterna() {
-  if (SIMULA_ULTRASUONI) {
-    livelloAcqua2Cm = 28.0f;
-    anomaliaUltrasuoni2 = false;
-  } else {
-    float d2 = -1.0f;
-    bool guastoTmp = true;
-    for (uint8_t t = 0; t < 3; t++) {
-      d2 = leggiDistanzaCm(PIN_TRIG2, PIN_ECHO2, guastoTmp);
-      if (d2 >= 0.0f && !guastoTmp) break;
-      delay(15);
-    }
-    anomaliaUltrasuoni2 = guastoTmp;
-    if (d2 >= 0.0f) {
-      livelloAcqua2Cm = constrain(altezzaCisterna2Cm - d2, 0.0f, altezzaCisterna2Cm);
-    }
-  }
-
-  if (livelloAcqua2Cm >= sogliaMassimaC2Cm) allarmeMaxC2 = true;
-  else if (livelloAcqua2Cm <= max(0.0f, sogliaMassimaC2Cm - 1.0f)) allarmeMaxC2 = false;
-
-  allarmeAcqua2 = (livelloAcqua2Cm <= sogliaMinimaC2Cm);
-
-  if (allarmeAcqua2 && statoPompaTravaso && !bypassSicurezzaManuale) {
-    impostaReleUscita(PIN_POMPA_TRAVASO, statoPompaTravaso, false);
-  }
-  if (emergenzaStopAttivo || cutoffBatteriaAttivo || gestioneEmergenzaManuale || notteAttivaOra || bloccoCicloRapidoUscite) return;
-
-  if (travasoAutomatico && !allarmeAcqua2) {
-    if (livelloAcqua2Cm >= sogliaAvvioC2Cm && !statoPompaTravaso) {
-      impostaReleUscita(PIN_POMPA_TRAVASO, statoPompaTravaso, true);
-    } else if (statoPompaTravaso && livelloAcqua2Cm <= sogliaMinimaC2Cm) {
-      impostaReleUscita(PIN_POMPA_TRAVASO, statoPompaTravaso, false);
-    }
-  }
-}
-
-void aggiornaLivelloAcqua() {
-  gestisciSecondaCisterna();
-
-  if (SIMULA_ULTRASUONI) {
-    livelloAcquaCm = 8.5f;
-    anomaliaUltrasuoni1 = false;
-  } else {
-    float d1 = -1.0f;
-    bool guastoTmp1 = true;
-    for (uint8_t t = 0; t < 3; t++) {
-      d1 = leggiDistanzaCm(PIN_TRIG, PIN_ECHO, guastoTmp1);
-      if (d1 >= 0.0f && !guastoTmp1) break;
-      delay(15);
-    }
-    anomaliaUltrasuoni1 = guastoTmp1;
-    if (d1 >= 0.0f) {
-      livelloAcquaCm = constrain(altezzaCisternaCm - d1, 0.0f, altezzaCisternaCm);
-    }
-  }
-
-  if (livelloAcquaCm <= sogliaMinimaCm) allarmeAcqua = true;
-  else if (livelloAcquaCm >= sogliaMinimaCm + 1.0f) allarmeAcqua = false;
-
-  allarmeMaxC1 = (livelloAcquaCm >= sogliaMassimaC1Cm);
-
-  if (livelloAcquaCm < sogliaAltaCm - 1.0f) {
-    pompaSpentaManualmente = false;
-  }
-
-  if ((allarmeAcqua || allarmeMaxC2) && !bypassSicurezzaManuale) {
-    if (statoPompa) {
-      pompaAutoTerrenoAttiva = false;
-      inIrrigazioneSoilAttiva = false;
-      impostaReleUscita(PIN_POMPA, statoPompa, false);
-    }
-    if (allarmeAcqua && statoPompa2) {
-      impostaReleUscita(PIN_POMPA2, statoPompa2, false);
-    }
-  }
-
-  if (!emergenzaStopAttivo && !cutoffBatteriaAttivo && !gestioneEmergenzaManuale &&
-      !notteAttivaOra && !bloccoCicloRapidoUscite &&
-      !allarmeMaxC2 && !allarmeAcqua && !pompaSpentaManualmente &&
-      livelloAcquaCm >= sogliaAltaCm && !statoPompa) {
-    impostaReleUscita(PIN_POMPA, statoPompa, true);
-  }
-
-  gestisciIrrigazioneTerreno();
-
-  if ((allarmeMaxC2 || allarmeAcqua) && statoPompa && !bypassSicurezzaManuale) {
-    pompaAutoTerrenoAttiva = false;
-    inIrrigazioneSoilAttiva = false;
-    impostaReleUscita(PIN_POMPA, statoPompa, false);
-  }
-}
-
-// ================= JSON & ENDPOINT SERVER WEB =================
-String esc(const char* s) {
-  String o;
-  for (size_t i = 0; s[i]; i++) {
-    if (s[i] == '"' || s[i] == '\\') o += '\\';
-    if (s[i] >= 32) o += s[i];
-  }
-  return o;
-}
-
-String creaJsonStato() {
-  String ipStr = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : (apAttivo ? WiFi.softAPIP().toString() : "Disconnesso");
-  String j = "{";
-  j += "\"dataOra\":\"" + esc(getDataOraFormattata().c_str()) + "\",";
-  j += "\"wifiSsid\":\"" + esc(wifiSsid) + "\",\"wifiIp\":\"" + esc(ipStr.c_str()) + "\",";
-  j += "\"apAttivo\":" + String(apAttivo ? "true" : "false") + ",";
-  j += "\"batPct\":" + String(percentualeBatteria) + ",\"batVolt\":" + String(tensioneBatteriaV, 2) + ",";
-  j += "\"tensioneCutoff\":" + String(tensioneCutoffBatteriaV, 2) + ",";
-  j += "\"cutoffBatteria\":" + String(cutoffBatteriaAttivo ? "true" : "false") + ",";
-  j += "\"batAusiliaria\":" + String(batteriaAusiliariaOn ? "true" : "false") + ",";
-  j += "\"allarmeBatBassa\":" + String(allarmeBatteriaBassa ? "true" : "false") + ",";
-  j += "\"autoBatGuasto\":" + String(autoBatteriaSuGuasto ? "true" : "false") + ",";
-  j += "\"anomaliaBat\":" + String(anomaliaTensioneBat ? "true" : "false") + ",";
-  j += "\"anomaliaClima\":" + String(anomaliaSensoreClima ? "true" : "false") + ",";
-  j += "\"anomaliaUs1\":" + String(anomaliaUltrasuoni1 ? "true" : "false") + ",";
-  j += "\"anomaliaUs2\":" + String(anomaliaUltrasuoni2 ? "true" : "false") + ",";
-  j += "\"bloccoCiclo\":" + String(bloccoCicloRapidoUscite ? "true" : "false") + ",";
-  j += "\"surriscaldamento\":" + String(allarmeSurriscaldamento ? "true" : "false") + ",";
-  j += "\"sogliaSurriscaldamento\":" + String(sogliaSurriscaldamentoC, 1) + ",";
-  j += "\"emergManuale\":" + String(gestioneEmergenzaManuale ? "true" : "false") + ",";
-  j += "\"emergStop\":" + String(emergenzaStopAttivo ? "true" : "false") + ",";
-  j += "\"emergBypass\":" + String(bypassSicurezzaManuale ? "true" : "false") + ",";
-  j += "\"notteAuto\":" + String(sospensioneNotteAttiva ? "true" : "false") + ",";
-  j += "\"notteAttiva\":" + String(notteAttivaOra ? "true" : "false") + ",";
-  j += "\"notteInizio\":" + String(oraInizioNotte) + ",\"notteFine\":" + String(oraFineNotte) + ",";
-  j += "\"temp\":" + String(ultimaTemp, 1) + ",\"hum\":" + String(ultimaHum, 0) + ",\"soil\":" + String(ultimoSoilPct) + ",";
-  j += "\"soilAuto\":" + String(irrigazioneSoilAuto ? "true" : "false") + ",\"soilTarget\":" + String(sogliaSoilTargetPct, 0) + ",";
-  j += "\"soilPausaOre\":" + String(pausaSoilOre, 1) + ",\"soilInPausa\":" + String(inPausaSoilDopoTarget ? "true" : "false") + ",";
-  j += "\"soilPausaResiduaSec\":" + String(getPausaSoilResiduaSec()) + ",";
-  j += "\"soilIntervalloMin\":" + String(intervalloLetturaSoilMin, 1) + ",\"soilDurataMin\":" + String(durataPompaSoilMin, 1) + ",";
-  j += "\"soilInIrrigazione\":" + String(inIrrigazioneSoilAttiva ? "true" : "false") + ",";
-  j += "\"soilPompaResiduaSec\":" + String(getPompaSoilResiduaSec()) + ",";
-  j += "\"soilCheckResiduaSec\":" + String(getCheckSoilResiduaSec()) + ",";
-  j += "\"sogliaTemp\":" + String(sogliaTempVentolaC, 1) + ",\"sogliaHum\":" + String(sogliaHumVentolaPct, 0) + ",";
-  j += "\"acqua\":" + String(livelloAcquaCm, 1) + ",\"acqua2\":" + String(livelloAcqua2Cm, 1) + ",";
-  j += "\"c1Alt\":" + String(altezzaCisternaCm, 1) + ",\"c1Min\":" + String(sogliaMinimaCm, 1) + ",";
-  j += "\"c1Alta\":" + String(sogliaAltaCm, 1) + ",\"c1Max\":" + String(sogliaMassimaC1Cm, 1) + ",";
-  j += "\"c2Alt\":" + String(altezzaCisterna2Cm, 1) + ",\"c2Min\":" + String(sogliaMinimaC2Cm, 1) + ",";
-  j += "\"c2Avvio\":" + String(sogliaAvvioC2Cm, 1) + ",\"c2Max\":" + String(sogliaMassimaC2Cm, 1) + ",";
-  j += "\"allarmeAcqua\":" + String(allarmeAcqua ? "true" : "false") + ",\"allarmeAcqua2\":" + String(allarmeAcqua2 ? "true" : "false") + ",";
-  j += "\"allarmeMaxC1\":" + String(allarmeMaxC1 ? "true" : "false") + ",\"allarmeMaxC2\":" + String(allarmeMaxC2 ? "true" : "false") + ",";
-  j += "\"pompa\":" + String(statoPompa ? "true" : "false") + ",\"pompa2\":" + String(statoPompa2 ? "true" : "false") + ",";
-  j += "\"travaso\":" + String(statoPompaTravaso ? "true" : "false") + ",\"autoTravaso\":" + String(travasoAutomatico ? "true" : "false") + ",";
-  j += "\"luce\":" + String(statoLuce ? "true" : "false") + ",\"ventola\":" + String(statoVentola ? "true" : "false") + ",";
-
-  j += "\"sensoriExtra\":[";
-  bool first = true;
-  for (int i = 0; i < MAX_SENSORI_EXTRA; i++) {
-    if (!sensoriExtra[i].attivo) continue;
-    if (!first) j += ",";
-    String v = leggiValoreSensoreExtraFormattato(sensoriExtra[i]);
-    j += "{\"idx\":" + String(i) + ",\"nome\":\"" + esc(sensoriExtra[i].nome) + "\",\"pin\":" + String(sensoriExtra[i].pin) +
-         ",\"tipo\":\"" + esc(sensoriExtra[i].tipo) + "\",\"minRaw\":" + String(sensoriExtra[i].minRaw) +
-         ",\"maxRaw\":" + String(sensoriExtra[i].maxRaw) + ",\"guasto\":" + String(sensoriExtra[i].guastoLettura ? "true" : "false") +
-         ",\"valore\":\"" + esc(v.c_str()) + "\"}";
-    first = false;
-  }
-  j += "],\"bottoniExtra\":[";
-  first = true;
-  for (int i = 0; i < MAX_BOTTONI_EXTRA; i++) {
-    if (!bottoniExtra[i].attivo) continue;
-    if (!first) j += ",";
-    j += "{\"idx\":" + String(i) + ",\"nome\":\"" + esc(bottoniExtra[i].nome) + "\",\"pin\":" + String(bottoniExtra[i].pin) +
-         ",\"guasto\":" + String(bottoniExtra[i].guastoPin ? "true" : "false") + ",\"stato\":" + String(bottoniExtra[i].stato ? "true" : "false") + "}";
-    first = false;
-  }
-  return j + "]}";
-}
-
-void sendJson() {
-  server.sendHeader("Access-Control-Allow-Origin", "*");
-  server.send(200, "application/json", creaJsonStato());
-}
-
 void handleDownloadHtml() {
   String html = FPSTR(index_html);
   html.replace("__SERRA_BASE_URL__", getHostBaseUrl());
@@ -3193,730 +3321,22 @@ void handleDownloadHtml() {
   server.send(200, "text/html; charset=utf-8", html);
 }
 
-void handleWifiCfg() {
-  if (server.hasArg("ssid")) {
-    String s = server.arg("ssid");
-    s.trim();
-    String p = server.hasArg("pass") ? server.arg("pass") : "";
-    if (s.length() > 0) {
-      salvaWifiNvs(s, p);
-      riconnessioneWifiRichiesta = true;
-    }
-  }
-  sendJson();
-}
-
-void handleCisterneCfg() {
-  bool aggiornato = false;
-  if (server.hasArg("reset") && server.arg("reset") == "1") {
-    altezzaCisternaCm  = DEFAULT_C1_ALT_CM;
-    sogliaMinimaCm     = DEFAULT_C1_MIN_CM;
-    sogliaAltaCm       = DEFAULT_C1_ALTA_CM;
-    sogliaMassimaC1Cm  = DEFAULT_C1_MAX_CM;
-    altezzaCisterna2Cm = DEFAULT_C2_ALT_CM;
-    sogliaMinimaC2Cm   = DEFAULT_C2_MIN_CM;
-    sogliaAvvioC2Cm    = DEFAULT_C2_AVVIO_CM;
-    sogliaMassimaC2Cm  = DEFAULT_C2_MAX_CM;
-    aggiornato = true;
-  } else {
-    float c1Alt   = server.hasArg("c1Alt")   ? server.arg("c1Alt").toFloat()   : altezzaCisternaCm;
-    float c1Min   = server.hasArg("c1Min")   ? server.arg("c1Min").toFloat()   : sogliaMinimaCm;
-    float c1Alta  = server.hasArg("c1Alta")  ? server.arg("c1Alta").toFloat()  : sogliaAltaCm;
-    float c1Max   = server.hasArg("c1Max")   ? server.arg("c1Max").toFloat()   : sogliaMassimaC1Cm;
-    float c2Alt   = server.hasArg("c2Alt")   ? server.arg("c2Alt").toFloat()   : altezzaCisterna2Cm;
-    float c2Min   = server.hasArg("c2Min")   ? server.arg("c2Min").toFloat()   : sogliaMinimaC2Cm;
-    float c2Avvio = server.hasArg("c2Avvio") ? server.arg("c2Avvio").toFloat() : sogliaAvvioC2Cm;
-    float c2Max   = server.hasArg("c2Max")   ? server.arg("c2Max").toFloat()   : sogliaMassimaC2Cm;
-
-    bool c1Valida = (c1Alt >= 5.0f && c1Alt <= 400.0f && c1Min >= 0.0f && c1Min < c1Alt &&
-                     c1Alta > c1Min && c1Alta <= c1Alt && c1Max > c1Min && c1Max <= c1Alt);
-    bool c2Valida = (c2Alt >= 5.0f && c2Alt <= 400.0f && c2Min >= 0.0f && c2Min < c2Alt &&
-                     c2Avvio > c2Min && c2Avvio <= c2Alt && c2Max > c2Min && c2Max <= c2Alt);
-
-    if (c1Valida && c2Valida) {
-      altezzaCisternaCm  = c1Alt;
-      sogliaMinimaCm     = c1Min;
-      sogliaAltaCm       = c1Alta;
-      sogliaMassimaC1Cm  = c1Max;
-      altezzaCisterna2Cm = c2Alt;
-      sogliaMinimaC2Cm   = c2Min;
-      sogliaAvvioC2Cm    = c2Avvio;
-      sogliaMassimaC2Cm  = c2Max;
-      aggiornato = true;
-    }
-  }
-
-  if (aggiornato) {
-    salvaConfigNvs();
-    aggiornaLivelloAcqua();
-  }
-  sendJson();
-}
-
-void handleEmergCfg() {
-  bool salva = false;
-  if (server.hasArg("mode") && server.arg("mode") == "toggle") {
-    gestioneEmergenzaManuale = !gestioneEmergenzaManuale;
-    if (!gestioneEmergenzaManuale) bypassSicurezzaManuale = false;
-    salva = true;
-  }
-  if (server.hasArg("maxTemp")) {
-    float mt = server.arg("maxTemp").toFloat();
-    if (mt >= 25.0f && mt <= 75.0f) { sogliaSurriscaldamentoC = mt; salva = true; }
-  }
-  if (server.hasArg("cutoffV")) {
-    float cv = server.arg("cutoffV").toFloat();
-    if (cv >= 2.50f && cv <= 4.50f) { tensioneCutoffBatteriaV = cv; salva = true; }
-  }
-  if (server.hasArg("cmd")) {
-    String cmd = server.arg("cmd");
-    if (cmd == "stop") { emergenzaStopAttivo = !emergenzaStopAttivo; if (emergenzaStopAttivo) spegniUscitePerEmergenza(false); }
-    else if (cmd == "batteria") { impostaLineaBatteria(!batteriaAusiliariaOn); salva = true; }
-    else if (cmd == "auto-batteria") { autoBatteriaSuGuasto = !autoBatteriaSuGuasto; salva = true; }
-    else if (cmd == "bypass") { gestioneEmergenzaManuale = true; bypassSicurezzaManuale = !bypassSicurezzaManuale; salva = true; }
-    else if (cmd == "ventilazione-emergenza") {
-      gestioneEmergenzaManuale = true;
-      if (!emergenzaStopAttivo && !cutoffBatteriaAttivo) {
-        bool nextV = !statoVentola;
-        ventolaSpentaManualmente = !nextV;
-        impostaReleUscita(PIN_VENTOLA, statoVentola, nextV);
-      }
-    } else if (cmd == "forza-travaso" && !emergenzaStopAttivo && !cutoffBatteriaAttivo) {
-      gestioneEmergenzaManuale = true;
-      impostaReleUscita(PIN_POMPA_TRAVASO, statoPompaTravaso, !statoPompaTravaso);
-    } else if (cmd == "svuota-c1" && !emergenzaStopAttivo && !cutoffBatteriaAttivo) {
-      gestioneEmergenzaManuale = true;
-      impostaReleUscita(PIN_POMPA2, statoPompa2, !statoPompa2);
-    } else if (cmd == "reset-guasti") {
-      bloccoCicloRapidoUscite = false;
-      cutoffBatteriaAttivo = false;
-      contatoreCommutazioni = 0;
-      anomaliaSensoreClima = false;
-      anomaliaUltrasuoni1 = false;
-      anomaliaUltrasuoni2 = false;
-      anomaliaTensioneBat = false;
-      ventolaSpentaManualmente = false;
-      for (int i = 0; i < MAX_BOTTONI_EXTRA; i++) bottoniExtra[i].guastoPin = false;
-      for (int i = 0; i < MAX_SENSORI_EXTRA; i++) sensoriExtra[i].guastoLettura = false;
-    }
-  }
-  if (salva) salvaConfigNvs();
-  aggiornaStatoNotte();
-  sendJson();
-}
-
-void handleNotteCfg() {
-  if (server.hasArg("reset") && server.arg("reset") == "1") {
-    sospensioneNotteAttiva = false; oraInizioNotte = 22; oraFineNotte = 6; notteAttivaOra = false; carichiSpentiPerNotte = false;
-  } else {
-    if (server.hasArg("toggle") && server.arg("toggle") == "1") sospensioneNotteAttiva = !sospensioneNotteAttiva;
-    if (server.hasArg("inizio")) { int h = server.arg("inizio").toInt(); if (h >= 0 && h <= 23) oraInizioNotte = h; }
-    if (server.hasArg("fine"))   { int h = server.arg("fine").toInt();   if (h >= 0 && h <= 23) oraFineNotte = h; }
-  }
-  salvaConfigNvs();
-  aggiornaStatoNotte();
-  sendJson();
-}
-
-void handleSoilCfg() {
-  if (server.hasArg("toggle") && server.arg("toggle") == "1") {
-    irrigazioneSoilAuto = !irrigazioneSoilAuto;
-    if (!irrigazioneSoilAuto) {
-      inPausaSoilDopoTarget = false;
-      inIrrigazioneSoilAttiva = false;
-      inAttesaRiletturaPostPompa = false;
-      if (pompaAutoTerrenoAttiva) {
-        pompaAutoTerrenoAttiva = false;
-        impostaReleUscita(PIN_POMPA, statoPompa, false);
-      }
-    } else {
-      primaLetturaSoilFatta = false;
-    }
-  }
-  if (server.hasArg("intervalloMin")) {
-    float im = server.arg("intervalloMin").toFloat();
-    if (im >= 1.0f && im <= 1440.0f) { intervalloLetturaSoilMin = im; primaLetturaSoilFatta = false; }
-  }
-  if (server.hasArg("durataMin")) {
-    float dm = server.arg("durataMin").toFloat();
-    if (dm >= 0.5f && dm <= 120.0f) durataPompaSoilMin = dm;
-  }
-  if (server.hasArg("target")) {
-    float t = server.arg("target").toFloat();
-    if (t >= 5.0f && t <= 100.0f) { sogliaSoilTargetPct = t; inPausaSoilDopoTarget = false; }
-  }
-  if (server.hasArg("pausa")) {
-    float p = server.arg("pausa").toFloat();
-    if (p >= 0.5f && p <= 72.0f) { pausaSoilOre = p; inPausaSoilDopoTarget = false; }
-  }
-  salvaConfigNvs();
-  if (server.hasArg("leggiOra") && server.arg("leggiOra") == "1") {
-    aggiornaUmiditaTerreno();
-    ultimoControlloSoilMs = millis();
-    primaLetturaSoilFatta = true;
-  } else {
-    gestisciIrrigazioneTerreno();
-  }
-  sendJson();
-}
-
-void handleSoglie() {
-  if (server.hasArg("temp")) { float t = server.arg("temp").toFloat(); if (t >= 5 && t <= 60) sogliaTempVentolaC = t; }
-  if (server.hasArg("hum"))  { float h = server.arg("hum").toFloat();  if (h >= 10 && h <= 100) sogliaHumVentolaPct = h; }
-  salvaConfigNvs();
-  ventolaSpentaManualmente = false;
-  aggiornaClimaEVentola();
-  sendJson();
-}
-
-void handleAddSns() {
-  if (server.hasArg("nome") && server.hasArg("pin")) {
-    String nome = server.arg("nome"); nome.trim();
-    int pin = server.arg("pin").toInt();
-    String tipo = server.hasArg("tipo") ? server.arg("tipo") : "pct";
-    if (tipo != "pct" && tipo != "raw" && tipo != "dig") tipo = "pct";
-    if (nome.length() > 0 && pin >= 0 && pin <= 39) {
-      for (int i = 0; i < MAX_SENSORI_EXTRA; i++) {
-        if (!sensoriExtra[i].attivo) {
-          sensoriExtra[i].attivo = true;
-          nome.substring(0, 31).toCharArray(sensoriExtra[i].nome, 32);
-          sensoriExtra[i].pin = pin;
-          tipo.substring(0, 7).toCharArray(sensoriExtra[i].tipo, 8);
-          sensoriExtra[i].minRaw = server.hasArg("min") ? constrain(server.arg("min").toInt(), 0, 4095) : 0;
-          sensoriExtra[i].maxRaw = server.hasArg("max") ? constrain(server.arg("max").toInt(), 0, 4095) : 4095;
-          sensoriExtra[i].ultimoPct = 0;
-          sensoriExtra[i].guastoLettura = false;
-          configuraPinSensoreExtra(pin, sensoriExtra[i].tipo);
-          salvaSensoriNvs();
-          break;
-        }
-      }
-    }
-  }
-  sendJson();
-}
-
-void handleEditSns() {
-  int idx = server.hasArg("idx") ? server.arg("idx").toInt() : -1;
-  if (idx >= 0 && idx < MAX_SENSORI_EXTRA && sensoriExtra[idx].attivo) {
-    if (server.hasArg("nome")) { String n = server.arg("nome"); n.trim(); if (n.length()) n.substring(0, 31).toCharArray(sensoriExtra[idx].nome, 32); }
-    if (server.hasArg("pin"))  { int p = server.arg("pin").toInt(); if (p >= 0 && p <= 39) sensoriExtra[idx].pin = p; }
-    if (server.hasArg("tipo")) { String t = server.arg("tipo"); if (t == "pct" || t == "raw" || t == "dig") t.substring(0, 7).toCharArray(sensoriExtra[idx].tipo, 8); }
-    if (server.hasArg("min"))  sensoriExtra[idx].minRaw = constrain(server.arg("min").toInt(), 0, 4095);
-    if (server.hasArg("max"))  sensoriExtra[idx].maxRaw = constrain(server.arg("max").toInt(), 0, 4095);
-    configuraPinSensoreExtra(sensoriExtra[idx].pin, sensoriExtra[idx].tipo);
-    salvaSensoriNvs();
-  }
-  sendJson();
-}
-
-void handleMoveSns() {
-  int idx = server.arg("idx").toInt(), dir = server.arg("dir").toInt(), tgt = idx + (dir < 0 ? -1 : 1);
-  if (idx >= 0 && idx < MAX_SENSORI_EXTRA && tgt >= 0 && tgt < MAX_SENSORI_EXTRA && sensoriExtra[idx].attivo && sensoriExtra[tgt].attivo) {
-    SensoreExtra tmp = sensoriExtra[idx]; sensoriExtra[idx] = sensoriExtra[tgt]; sensoriExtra[tgt] = tmp;
-    salvaSensoriNvs();
-  }
-  sendJson();
-}
-
-void handleDelSns() {
-  int idx = server.hasArg("idx") ? server.arg("idx").toInt() : -1;
-  if (idx >= 0 && idx < MAX_SENSORI_EXTRA && sensoriExtra[idx].attivo) {
-    sensoriExtra[idx].attivo = false;
-    compattaArray(sensoriExtra, MAX_SENSORI_EXTRA);
-    salvaSensoriNvs();
-  }
-  sendJson();
-}
-
-void handleAddBtn() {
-  if (server.hasArg("nome") && server.hasArg("pin")) {
-    String nome = server.arg("nome"); nome.trim();
-    int pin = server.arg("pin").toInt();
-    if (nome.length() > 0 && isPinUscitaValido(pin)) {
-      for (int i = 0; i < MAX_BOTTONI_EXTRA; i++) {
-        if (!bottoniExtra[i].attivo) {
-          bottoniExtra[i].attivo = true;
-          nome.substring(0, 31).toCharArray(bottoniExtra[i].nome, 32);
-          bottoniExtra[i].pin = pin;
-          bottoniExtra[i].stato = false;
-          bottoniExtra[i].guastoPin = false;
-          pinMode(pin, OUTPUT); digitalWrite(pin, HIGH);
-          salvaBottoniNvs();
-          break;
-        }
-      }
-    }
-  }
-  sendJson();
-}
-
-void handleEditBtn() {
-  int idx = server.hasArg("idx") ? server.arg("idx").toInt() : -1;
-  if (idx >= 0 && idx < MAX_BOTTONI_EXTRA && bottoniExtra[idx].attivo) {
-    if (isPinUscitaValido(bottoniExtra[idx].pin)) digitalWrite(bottoniExtra[idx].pin, HIGH);
-    if (server.hasArg("nome")) { String n = server.arg("nome"); n.trim(); if (n.length()) n.substring(0, 31).toCharArray(bottoniExtra[idx].nome, 32); }
-    if (server.hasArg("pin"))  { int p = server.arg("pin").toInt(); if (isPinUscitaValido(p)) bottoniExtra[idx].pin = p; }
-    bottoniExtra[idx].stato = false;
-    if (isPinUscitaValido(bottoniExtra[idx].pin)) { pinMode(bottoniExtra[idx].pin, OUTPUT); digitalWrite(bottoniExtra[idx].pin, HIGH); }
-    salvaBottoniNvs();
-  }
-  sendJson();
-}
-
-void handleMoveBtn() {
-  if (!server.hasArg("idx") || !server.hasArg("dir")) {
-    sendJson();
-    return;
-  }
-  int idx = server.arg("idx").toInt();
-  int dir = server.arg("dir").toInt();
-  int tgt = idx + (dir < 0 ? -1 : 1);
-  if (idx >= 0 && idx < MAX_BOTTONI_EXTRA && tgt >= 0 && tgt < MAX_BOTTONI_EXTRA &&
-      bottoniExtra[idx].attivo && bottoniExtra[tgt].attivo) {
-    BottoneExtra tmp = bottoniExtra[idx];
-    bottoniExtra[idx] = bottoniExtra[tgt];
-    bottoniExtra[tgt] = tmp;
-    salvaBottoniNvs();
-  }
-  sendJson();
-}
-
-void handleDelBtn() {
-  int idx = server.hasArg("idx") ? server.arg("idx").toInt() : -1;
-  if (idx >= 0 && idx < MAX_BOTTONI_EXTRA && bottoniExtra[idx].attivo) {
-    if (isPinUscitaValido(bottoniExtra[idx].pin)) digitalWrite(bottoniExtra[idx].pin, HIGH);
-    bottoniExtra[idx].attivo = false;
-    compattaArray(bottoniExtra, MAX_BOTTONI_EXTRA);
-    salvaBottoniNvs();
-  }
-  sendJson();
-}
-
-void handleToggleExtra() {
-  int idx = server.hasArg("idx") ? server.arg("idx").toInt() : -1;
-  if (!emergenzaStopAttivo && !cutoffBatteriaAttivo && idx >= 0 && idx < MAX_BOTTONI_EXTRA && bottoniExtra[idx].attivo && !bottoniExtra[idx].guastoPin) {
-    if (bloccoCicloRapidoUscite && !bypassSicurezzaManuale) { sendJson(); return; }
-    impostaReleUscita(bottoniExtra[idx].pin, bottoniExtra[idx].stato, !bottoniExtra[idx].stato);
-  }
-  sendJson();
-}
-
-void handleToggle() {
-  if (!server.hasArg("dev")) { sendJson(); return; }
-  String dev = server.arg("dev");
-  if (emergenzaStopAttivo || cutoffBatteriaAttivo) { spegniUscitePerEmergenza(false); sendJson(); return; }
-
-  bool bypass = bypassSicurezzaManuale;
-  if (dev == "autotravaso") {
-    travasoAutomatico = !travasoAutomatico;
-    if (!travasoAutomatico && statoPompaTravaso) impostaReleUscita(PIN_POMPA_TRAVASO, statoPompaTravaso, false);
-    sendJson(); return;
-  }
-  if (bloccoCicloRapidoUscite && !bypass && dev != "ventola") { sendJson(); return; }
-
-  if (dev == "pompa") {
-    if (!statoPompa) {
-      if ((!allarmeMaxC2 && !allarmeAcqua) || bypass) {
-        pompaSpentaManualmente = false;
-        impostaReleUscita(PIN_POMPA, statoPompa, true);
-      }
-    } else {
-      pompaAutoTerrenoAttiva = false;
-      inIrrigazioneSoilAttiva = false;
-      if (livelloAcquaCm >= sogliaAltaCm) pompaSpentaManualmente = true;
-      impostaReleUscita(PIN_POMPA, statoPompa, false);
-    }
-  } else if (dev == "pompa2") {
-    impostaReleUscita(PIN_POMPA2, statoPompa2, (!allarmeAcqua || bypass) ? !statoPompa2 : false);
-  } else if (dev == "travaso") {
-    impostaReleUscita(PIN_POMPA_TRAVASO, statoPompaTravaso, (!allarmeAcqua2 || bypass) ? !statoPompaTravaso : false);
-  } else if (dev == "luce") {
-    if (!allarmeSurriscaldamento || bypass) impostaReleUscita(PIN_LUCE, statoLuce, !statoLuce);
-  } else if (dev == "ventola") {
-    bool n = !statoVentola;
-    impostaReleUscita(PIN_VENTOLA, statoVentola, n);
-    ventolaSpentaManualmente = !n;
-    if (!n) ventolaAutoAttiva = false;
-  }
-  sendJson();
-}
-
-// ================= FIREBASE REALTIME DATABASE (ARDUINOJSON + REST) =================
-#define ENABLE_FIREBASE true
-
-const char* FIREBASE_API_KEY = SECRET_FIREBASE_API_KEY;
-const char* FIREBASE_DB_URL  = SECRET_FIREBASE_DB_URL;
-const char* FIREBASE_EMAIL   = SECRET_FIREBASE_EMAIL;
-const char* FIREBASE_PASS    = SECRET_FIREBASE_PASS;
-
-const unsigned long FIREBASE_SYNC_MS  = 10000UL;
-const unsigned long FIREBASE_TOKEN_MS = 50UL * 60UL * 1000UL;
-
-String        firebaseIdToken        = "";
-unsigned long ultimoFirebaseTokenMs  = 0;
-unsigned long ultimoFirebaseSyncMs   = 0;
-
-bool assicuraTokenFirebase() {
-  unsigned long ora = millis();
-  if (firebaseIdToken.length() > 0 && ((ora - ultimoFirebaseTokenMs) < FIREBASE_TOKEN_MS)) {
-    return true;
-  }
-
-  WiFiClientSecure client;
-  client.setInsecure();
-  HTTPClient http;
-  String url = "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + String(FIREBASE_API_KEY);
-  if (!http.begin(client, url)) return false;
-
-  http.addHeader("Content-Type", "application/json");
-  JsonDocument reqDoc;
-  reqDoc["email"] = FIREBASE_EMAIL;
-  reqDoc["password"] = FIREBASE_PASS;
-  reqDoc["returnSecureToken"] = true;
-  String payload;
-  serializeJson(reqDoc, payload);
-
-  int code = http.POST(payload);
-  if (code == 200) {
-    String resp = http.getString();
-    http.end();
-    JsonDocument resDoc;
-    DeserializationError err = deserializeJson(resDoc, resp);
-    if (!err && resDoc["idToken"].is<const char*>()) {
-      String tok = String(resDoc["idToken"].as<const char*>());
-      if (tok.length() > 0) {
-        firebaseIdToken = tok;
-        ultimoFirebaseTokenMs = ora;
-        return true;
-      }
-    }
-    return false;
-  }
-  Serial.println("Firebase Auth errore HTTP: " + String(code));
-  http.end();
-  return false;
-}
-
-void applicaComandoRemotoEsteso(JsonObjectConst cmdObj) {
-  if (!cmdObj["action"].is<const char*>()) return;
-  String action = String(cmdObj["action"].as<const char*>());
-  if (action.length() == 0) return;
-
-  if (action == "set-clima") {
-    float t = cmdObj["sogliaTemp"] | sogliaTempVentolaC;
-    float h = cmdObj["sogliaHum"]  | sogliaHumVentolaPct;
-    if (t >= 5.0f && t <= 60.0f) sogliaTempVentolaC = t;
-    if (h >= 10.0f && h <= 100.0f) sogliaHumVentolaPct = h;
-    salvaConfigNvs();
-    ventolaSpentaManualmente = false;
-    aggiornaClimaEVentola();
-    return;
-  }
-
-  if (action == "set-soil") {
-    irrigazioneSoilAuto = cmdObj["soilAuto"] | irrigazioneSoilAuto;
-    float im = cmdObj["soilIntervalloMin"] | intervalloLetturaSoilMin;
-    float dm = cmdObj["soilDurataMin"]      | durataPompaSoilMin;
-    float tg = cmdObj["soilTarget"]         | sogliaSoilTargetPct;
-    float ps = cmdObj["soilPausaOre"]       | pausaSoilOre;
-    if (im >= 1.0f && im <= 1440.0f) { intervalloLetturaSoilMin = im; primaLetturaSoilFatta = false; }
-    if (dm >= 0.5f && dm <= 120.0f) durataPompaSoilMin = dm;
-    if (tg >= 5.0f && tg <= 100.0f) { sogliaSoilTargetPct = tg; inPausaSoilDopoTarget = false; }
-    if (ps >= 0.5f && ps <= 72.0f) { pausaSoilOre = ps; inPausaSoilDopoTarget = false; }
-    if (!irrigazioneSoilAuto) {
-      inPausaSoilDopoTarget = false;
-      inIrrigazioneSoilAttiva = false;
-      inAttesaRiletturaPostPompa = false;
-      if (pompaAutoTerrenoAttiva) {
-        pompaAutoTerrenoAttiva = false;
-        impostaReleUscita(PIN_POMPA, statoPompa, false);
-      }
-    }
-    salvaConfigNvs();
-    gestisciIrrigazioneTerreno();
-    return;
-  }
-
-  if (action == "set-notte") {
-    sospensioneNotteAttiva = cmdObj["notteAuto"] | sospensioneNotteAttiva;
-    oraInizioNotte = constrain(cmdObj["notteInizio"] | oraInizioNotte, 0, 23);
-    oraFineNotte   = constrain(cmdObj["notteFine"]   | oraFineNotte,   0, 23);
-    salvaConfigNvs();
-    aggiornaStatoNotte();
-    return;
-  }
-
-  if (action == "set-cisterne") {
-    float c1Alt   = cmdObj["c1Alt"]   | altezzaCisternaCm;
-    float c1Min   = cmdObj["c1Min"]   | sogliaMinimaCm;
-    float c1Alta  = cmdObj["c1Alta"]  | sogliaAltaCm;
-    float c1Max   = cmdObj["c1Max"]   | sogliaMassimaC1Cm;
-    float c2Alt   = cmdObj["c2Alt"]   | altezzaCisterna2Cm;
-    float c2Min   = cmdObj["c2Min"]   | sogliaMinimaC2Cm;
-    float c2Avvio = cmdObj["c2Avvio"] | sogliaAvvioC2Cm;
-    float c2Max   = cmdObj["c2Max"]   | sogliaMassimaC2Cm;
-
-    bool c1Ok = (c1Alt >= 5.0f && c1Alt <= 400.0f && c1Min >= 0.0f && c1Min < c1Alt &&
-                 c1Alta > c1Min && c1Alta <= c1Alt && c1Max > c1Min && c1Max <= c1Alt);
-    bool c2Ok = (c2Alt >= 5.0f && c2Alt <= 400.0f && c2Min >= 0.0f && c2Min < c2Alt &&
-                 c2Avvio > c2Min && c2Avvio <= c2Alt && c2Max > c2Min && c2Max <= c2Alt);
-
-    if (c1Ok && c2Ok) {
-      altezzaCisternaCm = c1Alt; sogliaMinimaCm = c1Min; sogliaAltaCm = c1Alta; sogliaMassimaC1Cm = c1Max;
-      altezzaCisterna2Cm = c2Alt; sogliaMinimaC2Cm = c2Min; sogliaAvvioC2Cm = c2Avvio; sogliaMassimaC2Cm = c2Max;
-      salvaConfigNvs();
-      aggiornaLivelloAcqua();
-    }
-    return;
-  }
-
-  if (action == "set-sicurezza") {
-    float mt = cmdObj["sogliaSurriscaldamento"] | sogliaSurriscaldamentoC;
-    float cv = cmdObj["tensioneCutoff"]         | tensioneCutoffBatteriaV;
-    if (mt >= 25.0f && mt <= 75.0f) sogliaSurriscaldamentoC = mt;
-    if (cv >= 2.50f && cv <= 4.50f) tensioneCutoffBatteriaV = cv;
-    autoBatteriaSuGuasto = cmdObj["autoBatGuasto"] | autoBatteriaSuGuasto;
-    bypassSicurezzaManuale = cmdObj["emergBypass"] | bypassSicurezzaManuale;
-    gestioneEmergenzaManuale = cmdObj["emergManuale"] | gestioneEmergenzaManuale;
-    salvaConfigNvs();
-    aggiornaBatteriaAusiliaria();
-    aggiornaClimaEVentola();
-    return;
-  }
-
-  if (action == "toggle-extra") {
-    int idx = cmdObj["idx"] | -1;
-    if (!emergenzaStopAttivo && !cutoffBatteriaAttivo && idx >= 0 && idx < MAX_BOTTONI_EXTRA &&
-        bottoniExtra[idx].attivo && !bottoniExtra[idx].guastoPin) {
-      if (!(bloccoCicloRapidoUscite && !bypassSicurezzaManuale)) {
-        impostaReleUscita(bottoniExtra[idx].pin, bottoniExtra[idx].stato, !bottoniExtra[idx].stato);
-      }
-    }
-    return;
-  }
-
-  if (action == "add-btn") {
-    String nome = cmdObj["nome"].is<const char*>() ? String(cmdObj["nome"].as<const char*>()) : "";
-    nome.trim();
-    int pin = cmdObj["pin"] | -1;
-    if (nome.length() > 0 && isPinUscitaValido(pin)) {
-      for (int i = 0; i < MAX_BOTTONI_EXTRA; i++) {
-        if (!bottoniExtra[i].attivo) {
-          bottoniExtra[i].attivo = true;
-          nome.substring(0, 31).toCharArray(bottoniExtra[i].nome, 32);
-          bottoniExtra[i].pin = pin;
-          bottoniExtra[i].stato = false;
-          bottoniExtra[i].guastoPin = false;
-          pinMode(pin, OUTPUT);
-          digitalWrite(pin, HIGH);
-          salvaBottoniNvs();
-          break;
-        }
-      }
-    }
-    return;
-  }
-
-  if (action == "del-btn") {
-    int idx = cmdObj["idx"] | -1;
-    if (idx >= 0 && idx < MAX_BOTTONI_EXTRA && bottoniExtra[idx].attivo) {
-      if (isPinUscitaValido(bottoniExtra[idx].pin)) digitalWrite(bottoniExtra[idx].pin, HIGH);
-      bottoniExtra[idx].attivo = false;
-      compattaArray(bottoniExtra, MAX_BOTTONI_EXTRA);
-      salvaBottoniNvs();
-    }
-    return;
-  }
-
-  if (action == "add-sns") {
-    String nome = cmdObj["nome"].is<const char*>() ? String(cmdObj["nome"].as<const char*>()) : "";
-    nome.trim();
-    int pin = cmdObj["pin"] | -1;
-    String tipo = cmdObj["tipo"].is<const char*>() ? String(cmdObj["tipo"].as<const char*>()) : "pct";
-    if (tipo != "pct" && tipo != "raw" && tipo != "dig") tipo = "pct";
-    if (nome.length() > 0 && pin >= 0 && pin <= 39) {
-      for (int i = 0; i < MAX_SENSORI_EXTRA; i++) {
-        if (!sensoriExtra[i].attivo) {
-          sensoriExtra[i].attivo = true;
-          nome.substring(0, 31).toCharArray(sensoriExtra[i].nome, 32);
-          sensoriExtra[i].pin = pin;
-          tipo.substring(0, 7).toCharArray(sensoriExtra[i].tipo, 8);
-          sensoriExtra[i].minRaw = constrain(cmdObj["minRaw"] | 0, 0, 4095);
-          sensoriExtra[i].maxRaw = constrain(cmdObj["maxRaw"] | 4095, 0, 4095);
-          sensoriExtra[i].ultimoPct = 0;
-          sensoriExtra[i].guastoLettura = false;
-          configuraPinSensoreExtra(pin, sensoriExtra[i].tipo);
-          salvaSensoriNvs();
-          break;
-        }
-      }
-    }
-    return;
-  }
-
-  if (action == "del-sns") {
-    int idx = cmdObj["idx"] | -1;
-    if (idx >= 0 && idx < MAX_SENSORI_EXTRA && sensoriExtra[idx].attivo) {
-      sensoriExtra[idx].attivo = false;
-      compattaArray(sensoriExtra, MAX_SENSORI_EXTRA);
-      salvaSensoriNvs();
-    }
-    return;
-  }
-}
-
-void eseguiComandoRemotoFirebase(const String &rawJson) {
-  if (rawJson.length() == 0 || rawJson == "null") return;
-
-  JsonDocument doc;
-  DeserializationError err = deserializeJson(doc, rawJson);
-  if (err) {
-    Serial.println("Firebase comando JSON non valido: " + String(err.c_str()));
-    return;
-  }
-  JsonObjectConst obj = doc.as<JsonObjectConst>();
-  if (obj.isNull()) return;
-
-  if (obj["dev"].is<const char*>()) {
-    String dev = String(obj["dev"].as<const char*>());
-    if (dev.length() > 0) {
-      if (emergenzaStopAttivo || cutoffBatteriaAttivo) {
-        spegniUscitePerEmergenza(false);
-      } else {
-        bool bypass = bypassSicurezzaManuale;
-        if (dev == "autotravaso") {
-          travasoAutomatico = !travasoAutomatico;
-          if (!travasoAutomatico && statoPompaTravaso) impostaReleUscita(PIN_POMPA_TRAVASO, statoPompaTravaso, false);
-        } else if (!(bloccoCicloRapidoUscite && !bypass && dev != "ventola")) {
-          if (dev == "pompa") {
-            if (!statoPompa) {
-              if ((!allarmeMaxC2 && !allarmeAcqua) || bypass) {
-                pompaSpentaManualmente = false;
-                impostaReleUscita(PIN_POMPA, statoPompa, true);
-              }
-            } else {
-              pompaAutoTerrenoAttiva = false;
-              inIrrigazioneSoilAttiva = false;
-              if (livelloAcquaCm >= sogliaAltaCm) pompaSpentaManualmente = true;
-              impostaReleUscita(PIN_POMPA, statoPompa, false);
-            }
-          } else if (dev == "pompa2") {
-            impostaReleUscita(PIN_POMPA2, statoPompa2, (!allarmeAcqua || bypass) ? !statoPompa2 : false);
-          } else if (dev == "travaso") {
-            impostaReleUscita(PIN_POMPA_TRAVASO, statoPompaTravaso, (!allarmeAcqua2 || bypass) ? !statoPompaTravaso : false);
-          } else if (dev == "luce") {
-            if (!allarmeSurriscaldamento || bypass) impostaReleUscita(PIN_LUCE, statoLuce, !statoLuce);
-          } else if (dev == "ventola") {
-            bool n = !statoVentola;
-            impostaReleUscita(PIN_VENTOLA, statoVentola, n);
-            ventolaSpentaManualmente = !n;
-            if (!n) ventolaAutoAttiva = false;
-          }
-        }
-      }
-    }
-  }
-
-  if (obj["emergCmd"].is<const char*>()) {
-    String emergCmd = String(obj["emergCmd"].as<const char*>());
-    if (emergCmd.length() > 0) {
-      if (emergCmd == "stop") {
-        emergenzaStopAttivo = !emergenzaStopAttivo;
-        if (emergenzaStopAttivo) spegniUscitePerEmergenza(false);
-      } else if (emergCmd == "batteria") {
-        impostaLineaBatteria(!batteriaAusiliariaOn);
-        salvaConfigNvs();
-      } else if (emergCmd == "reset-guasti") {
-        bloccoCicloRapidoUscite = false;
-        cutoffBatteriaAttivo = false;
-        contatoreCommutazioni = 0;
-        anomaliaSensoreClima = false;
-        anomaliaUltrasuoni1 = false;
-        anomaliaUltrasuoni2 = false;
-        anomaliaTensioneBat = false;
-        ventolaSpentaManualmente = false;
-        for (int i = 0; i < MAX_BOTTONI_EXTRA; i++) bottoniExtra[i].guastoPin = false;
-        for (int i = 0; i < MAX_SENSORI_EXTRA; i++) sensoriExtra[i].guastoLettura = false;
-      }
-    }
-  }
-
-  applicaComandoRemotoEsteso(obj);
-}
-
-void gestisciFirebaseSync() {
-#if ENABLE_FIREBASE
-  if (WiFi.status() != WL_CONNECTED) return;
-  unsigned long ora = millis();
-  if ((ora - ultimoFirebaseSyncMs) < FIREBASE_SYNC_MS) return;
-  ultimoFirebaseSyncMs = ora;
-
-  if (!assicuraTokenFirebase()) return;
-
-  String baseUrl = String(FIREBASE_DB_URL);
-  while (baseUrl.endsWith("/")) baseUrl.remove(baseUrl.length() - 1);
-
-  // 1) Legge eventuali comandi da /serra/comandi.json
-  {
-    WiFiClientSecure clientCmd;
-    clientCmd.setInsecure();
-    HTTPClient httpCmd;
-    String cmdUrl = baseUrl + "/serra/comandi.json?auth=" + firebaseIdToken;
-    if (httpCmd.begin(clientCmd, cmdUrl)) {
-      int code = httpCmd.GET();
-      if (code == 200) {
-        String body = httpCmd.getString();
-        body.trim();
-        if (body.length() > 0 && body != "null") {
-          eseguiComandoRemotoFirebase(body);
-          WiFiClientSecure clientDel;
-          clientDel.setInsecure();
-          HTTPClient httpDel;
-          if (httpDel.begin(clientDel, cmdUrl)) {
-            httpDel.sendRequest("DELETE");
-            httpDel.end();
-          }
-        }
-      } else if (code == 401) {
-        firebaseIdToken = "";
-      }
-      httpCmd.end();
-    }
-  }
-
-  // 2) Pubblica lo stato aggiornato su /serra/stato.json
-  {
-    WiFiClientSecure clientPut;
-    clientPut.setInsecure();
-    HTTPClient httpPut;
-    String statoUrl = baseUrl + "/serra/stato.json?auth=" + firebaseIdToken;
-    if (httpPut.begin(clientPut, statoUrl)) {
-      httpPut.addHeader("Content-Type", "application/json");
-      int putCode = httpPut.PUT(creaJsonStato());
-      if (putCode == 401) firebaseIdToken = "";
-      httpPut.end();
-    }
-  }
-#endif
-}
-
-// ================= SETUP & LOOP =================
 void setup() {
   Serial.begin(115200);
+  const int outs[] = {PIN_POMPA, PIN_POMPA2, PIN_POMPA_TRAVASO, PIN_LUCE, PIN_VENTOLA, PIN_RELE_BATTERIA};
+  for (int p : outs) { pinMode(p, OUTPUT); digitalWrite(p, HIGH); }
+
   caricaConfigNvs();
   caricaWifiNvs();
   caricaBottoniPersonalizzati();
   caricaSensoriPersonalizzati();
   dht.begin();
 
-  const int outs[] = {PIN_POMPA, PIN_POMPA2, PIN_POMPA_TRAVASO, PIN_LUCE, PIN_VENTOLA, PIN_RELE_BATTERIA};
-  for (int p : outs) { pinMode(p, OUTPUT); digitalWrite(p, HIGH); }
   impostaLineaBatteria(batteriaAusiliariaOn);
-
   pinMode(PIN_TRIG, OUTPUT); pinMode(PIN_ECHO, INPUT);
   pinMode(PIN_TRIG2, OUTPUT); pinMode(PIN_ECHO2, INPUT);
-  pinMode(PIN_BATTERIA, INPUT); analogSetPinAttenuation(PIN_BATTERIA, ADC_11db);
+  pinMode(PIN_BATTERIA, INPUT);
+  analogSetPinAttenuation(PIN_BATTERIA, ADC_11db);
 
   avviaConnessioneWifi();
   sincronizzaOraNtp();
@@ -3941,8 +3361,12 @@ void setup() {
   server.on("/api/toggle-extra", HTTP_GET, handleToggleExtra);
   server.on("/api/toggle", HTTP_GET, handleToggle);
   server.onNotFound([]() {
-    server.sendHeader("Location", "http://192.168.4.1/", true);
-    server.send(302, "text/plain", "");
+    if (apAttivo) {
+      server.sendHeader("Location", "http://192.168.4.1/", true);
+      server.send(302, "text/plain", "");
+    } else {
+      server.send(404, "text/plain", "Not found");
+    }
   });
   server.begin();
 
@@ -3965,13 +3389,16 @@ void loop() {
 
   gestisciWatchdogWifi();
 
-  if (WiFi.status() == WL_CONNECTED && ((millis() - ultimoSyncNtpMs) >= (6UL * 60UL * 60UL * 1000UL))) {
-    ultimoSyncNtpMs = millis();
+  unsigned long ora = millis();
+  if (WiFi.status() == WL_CONNECTED && ((ora - ultimoSyncNtpMs) >= (6UL * 60UL * 60UL * 1000UL))) {
+    ultimoSyncNtpMs = ora;
     sincronizzaOraNtp();
   }
+
   gestisciFirebaseSync();
-  if ((millis() - ultimoControlloMs) >= 2000UL) {
-    ultimoControlloMs = millis();
+
+  if ((ora - ultimoControlloMs) >= CONTROLLO_MS) {
+    ultimoControlloMs = ora;
     aggiornaBatteriaAusiliaria();
     aggiornaStatoNotte();
     aggiornaClimaEVentola();
