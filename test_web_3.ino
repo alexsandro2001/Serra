@@ -1280,11 +1280,18 @@ void eseguiComandoRemotoFirebase(const String &rawJson) {
 
 void gestisciFirebaseSync() {
 #if defined(ENABLE_FIREBASE) && ENABLE_FIREBASE
-  if (WiFi.status() != WL_CONNECTED) return;
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("Firebase skip: WiFi non connesso");
+    return;
+  }
   unsigned long ora = millis();
   if ((ora - ultimoFirebaseSyncMs) < FIREBASE_SYNC_MS) return;
   ultimoFirebaseSyncMs = ora;
-  if (!assicuraTokenFirebase()) return;
+  if (!assicuraTokenFirebase()) {
+    Serial.println("Errore token Firebase");
+    return;
+  }
+  Serial.println("Token Firebase OK");
 
   String baseUrl = String(SECRET_FIREBASE_DB_URL);
   while (baseUrl.endsWith("/")) baseUrl.remove(baseUrl.length() - 1);
@@ -1296,14 +1303,26 @@ void gestisciFirebaseSync() {
   String cmdUrl = baseUrl + "/serra/comandi.json?auth=" + firebaseIdToken;
   if (http.begin(client, cmdUrl)) {
     int code = http.GET();
+    Serial.print("GET comandi code: ");
+    Serial.println(code);
     if (code == 200) {
-      String body = http.getString(); body.trim();
+      String body = http.getString();
+      body.trim();
+      Serial.print("Body comandi: ");
+      Serial.println(body);
       if (!body.isEmpty() && body != "null") {
         eseguiComandoRemotoFirebase(body);
         http.end();
         HTTPClient delHttp;
-        if (delHttp.begin(client, cmdUrl)) { delHttp.sendRequest("DELETE"); delHttp.end(); }
-      } else http.end();
+        if (delHttp.begin(client, cmdUrl)) {
+          int delCode = delHttp.sendRequest("DELETE");
+          Serial.print("DELETE comandi code: ");
+          Serial.println(delCode);
+          delHttp.end();
+        }
+      } else {
+        http.end();
+      }
     } else {
       if (code == 401) firebaseIdToken = "";
       http.end();
@@ -1313,11 +1332,16 @@ void gestisciFirebaseSync() {
   String statoUrl = baseUrl + "/serra/stato.json?auth=" + firebaseIdToken;
   if (http.begin(client, statoUrl)) {
     http.addHeader("Content-Type", "application/json");
-    if (http.PUT(creaJsonStato()) == 401) firebaseIdToken = "";
+    int putCode = http.PUT(creaJsonStato());
+    Serial.print("PUT stato code: ");
+    Serial.println(putCode);
+    if (putCode == 401) firebaseIdToken = "";
     http.end();
   }
 #endif
 }
+
+
 const char index_html[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html lang="it" data-theme="dark">
@@ -3323,6 +3347,7 @@ void handleDownloadHtml() {
 
 void setup() {
   Serial.begin(115200);
+  Serial.println("Avvio Serra Smart OS...");
   const int outs[] = {PIN_POMPA, PIN_POMPA2, PIN_POMPA_TRAVASO, PIN_LUCE, PIN_VENTOLA, PIN_RELE_BATTERIA};
   for (int p : outs) { pinMode(p, OUTPUT); digitalWrite(p, HIGH); }
 
@@ -3339,6 +3364,12 @@ void setup() {
   analogSetPinAttenuation(PIN_BATTERIA, ADC_11db);
 
   avviaConnessioneWifi();
+  Serial.print("WiFi status: ");
+  Serial.print(WiFi.status());
+  Serial.print(" | IP: ");
+  Serial.print(WiFi.localIP());
+  Serial.print(" | AP: ");
+  Serial.println(apAttivo);
   sincronizzaOraNtp();
 
   server.on("/", HTTP_GET, []() { server.send_P(200, "text/html", index_html); });
@@ -3396,6 +3427,11 @@ void loop() {
   }
 
   gestisciFirebaseSync();
+
+  if (WiFi.status() != WL_CONNECTED) {
+  Serial.println("Firebase skip: WiFi non connesso");
+  return;
+}
 
   if ((ora - ultimoControlloMs) >= CONTROLLO_MS) {
     ultimoControlloMs = ora;
